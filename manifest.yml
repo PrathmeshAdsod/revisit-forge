@@ -19,6 +19,12 @@ modules:
         - avi:confluence:moved:page
         - avi:confluence:archived:page
         - avi:confluence:permissions_updated:page
+    - key: property-link-edits
+      function: source-event
+      events:
+        - avi:jira:updated:issue
+      filter:
+        expression: "event.changelog.items.some(item => item.fieldId == 'description')"
 resources:
   - key: workspace
     path: dist

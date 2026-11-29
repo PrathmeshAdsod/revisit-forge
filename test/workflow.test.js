@@ -1,0 +1,318 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  enroll,
+  report,
+  follow,
+  processEvent,
+  stopWatching,
+  overview,
+  evidence,
+} from '../src/workflow.js';
+import { sampleStep } from '../src/sample.js';
+
+const now = new Date('2026-11-29T12:00:00Z');
+function memory() {
+  const records = new Map();
+  const generations = new Map();
+  return {
+    records,
+    get: async (k) => structuredClone(records.get(k)),
+    async set(k, v, opts) {
+      if (opts?.keyPolicy === 'FAIL_IF_EXISTS' && records.has(k)) throw Error('exists');
+      records.set(k, structuredClone(v));
+    },
+    async delete(k) {
+      records.delete(k);
+    },
+    async reserve(entries, g) {
+      if (entries.some(([k]) => records.has(k))) throw Error('exists');
+      for (const [k, v] of entries) {
+        records.set(k, structuredClone(v));
+        generations.set(k, g);
+      }
+    },
+    async release(keys, g) {
+      if (keys.some((k) => generations.get(k) !== g)) throw Error('stale');
+      for (const k of keys) {
+        records.delete(k);
+        generations.delete(k);
+      }
+    },
+  };
+}
+const heading = (text) => ({ kind: 'heading', text });
+const paragraph = (text) => ({ kind: 'paragraph', text });
+function environment() {
+  const store = memory();
+  const source = new Map(),
+    issues = new Map(),
+    markers = new Map(),
+    links = new Map();
+  const origin = 'https://test.invalid';
+  const denied = new Set();
+  let writes = 0;
+  const issue = (i, title) => {
+    issues.set(i, {
+      id: i,
+      key: 'LAB-' + i,
+      fields: { summary: title, project: { id: '99' }, subtasks: [] },
+    });
+    links.set(i, []);
+  };
+  const publish = (i, blocks) => {
+    const versions = source.get(i) ?? [];
+    versions.push({
+      id: i,
+      version: versions.length + 1,
+      url: origin + '/wiki/' + i,
+      title: 'Page ' + i,
+      modified: now.toISOString(),
+      blocks,
+    });
+    source.set(i, versions);
+  };
+  issue('1', 'Hearth Yard West');
+  issue('2', 'Hearth Yard West Annex');
+  const tour = [
+    heading('Visits 2026-11-02 · UTC'),
+    heading('Plover Bindery — Passed'),
+    paragraph('Our delivery truck arrives Friday at 2 pm.'),
+  ];
+  publish('10', tour);
+  const base = [
+    heading('Landlord · UTC'),
+    heading('Effective 2026-11-01'),
+    paragraph('The Friday dock is closed.'),
+  ];
+  const revision = [
+    heading('Effective 2026-11-12'),
+    paragraph('Friday dock hours run from noon to 5 pm.'),
+  ];
+  publish('20', base);
+  links.set('1', ['10', '20']);
+  const api = {
+    async getIssue(i) {
+      if (!issues.has(i) || denied.has(i)) throw Error('Source unavailable.');
+      return structuredClone(issues.get(i));
+    },
+    async mayEdit(i) {
+      if (denied.has('edit' + i)) throw Error('Editing requires permission.');
+    },
+    async links(item) {
+      return { origin, pages: [...links.get(item.id)] };
+    },
+    async page(i, _origin, { version } = {}) {
+      if (denied.has(i)) throw Error('Source unavailable.');
+      const versions = source.get(i);
+      return structuredClone(version ? versions[version - 1] : versions.at(-1));
+    },
+    async issueType(_p, sub) {
+      return sub ? '4' : '3';
+    },
+    async createIssue(fields, marker) {
+      writes++;
+      const i = String(100 + writes);
+      issue(i, fields.summary);
+      markers.set(i, marker);
+      if (fields.parent) issues.get(fields.parent.id).fields.subtasks.push({ id: i });
+      return { id: i };
+    },
+    async markerFor(i) {
+      return markers.get(i);
+    },
+    async openIssue(i) {
+      await this.getIssue(i);
+      return origin + '/browse/' + i;
+    },
+    async space() {
+      return '81';
+    },
+    async createPage(s, title, value) {
+      const i = String(40 + source.size);
+      publish(i, [paragraph(value)]);
+      return { id: i };
+    },
+    async linkPage(i, p) {
+      if (!links.get(i).includes(p)) links.get(i).push(p);
+    },
+    async findSamplePage() {},
+    async findSampleIssue() {},
+  };
+  return {
+    api,
+    store,
+    publish,
+    issues,
+    links,
+    denied,
+    source,
+    markers,
+    base,
+    revision,
+    tour,
+    writes: () => writes,
+  };
+}
+async function watched(f) {
+  await enroll(f.api, f.store, '1', ['10'], '20');
+  f.publish('20', [...f.base, ...f.revision]);
+  return report(f.api, f.store, '1', { now });
+}
+test('Collapsed rows exclude excerpts; expanding after permission revocation returns no detail', async () => {
+  const f = environment();
+  await watched(f);
+  const view = await overview(f.api, f.store, '1');
+  assert.deepEqual(Object.keys(view.rows[0]).sort(), [
+    'client',
+    'group',
+    'key',
+    'status',
+    'summary',
+  ]);
+  const selection = { rowKey: view.rows[0].key, signature: view.signature };
+  assert.equal((await evidence(f.api, f.store, '1', selection)).quotes[0], f.tour.at(-1).text);
+  f.denied.add('10');
+  await assert.rejects(evidence(f.api, f.store, '1', selection));
+});
+test('A revoked task view after creation never frees the creation reservation', async () => {
+  const f = environment(),
+    r = await watched(f);
+  const approval = { rowKey: r.rows[0].key, signature: r.signature };
+  const open = f.api.openIssue.bind(f.api);
+  f.api.openIssue = async () => {
+    const err = Error('View denied.');
+    err.definitelyRejected = true;
+    throw err;
+  };
+  await assert.rejects(follow(f.api, f.store, '1', approval));
+  f.api.openIssue = open;
+  assert.ok((await follow(f.api, f.store, '1', approval)).url);
+  assert.equal(f.writes(), 1);
+});
+test('Clean enrollment uses user-created records with no sample setup', async () => {
+  const f = environment();
+  assert.equal((await report(f.api, f.store, '1')).mode, 'empty');
+  const r = await watched(f);
+  assert.equal(r.rows[0].group, 'Call back');
+  assert.equal(r.revisions[1].version, 2);
+  assert.equal(r.baselineVersion, 1);
+  assert.equal(f.writes(), 0);
+});
+test('Similar unit names, fourth tenant, duplicate bindings and tenant isolation', async () => {
+  const f = environment();
+  await watched(f);
+  f.links.set('2', ['10', '20']);
+  await assert.rejects(enroll(f.api, f.store, '2', ['10'], '20'));
+  assert.equal((await report(f.api, f.store, '2')).mode, 'empty');
+  const notes = [
+    ...f.tour,
+    ...['Merlin Looms', 'Teal Inks', 'Lark Foundry'].flatMap((n, i) => [
+      heading(n + ' — Passed'),
+      paragraph('Our truck arrives Friday at ' + (i + 1) + ' pm.'),
+    ]),
+  ];
+  f.publish('10', notes);
+  const r = await report(f.api, f.store, '1', { now });
+  assert.equal(r.rows.length, 4);
+  assert.equal(r.rows.find((r) => r.client === 'Lark Foundry').group, 'Call back');
+  const other = environment();
+  assert.equal((await report(other.api, other.store, '1')).mode, 'empty');
+});
+test('Revoked page access or removed link withholds all rows and blocks writes after a previous success', async () => {
+  const f = environment(),
+    r = await watched(f);
+  const approved = { signature: r.signature, rowKey: r.rows[0].key };
+  f.denied.add('10');
+  await assert.rejects(report(f.api, f.store, '1'));
+  await assert.rejects(follow(f.api, f.store, '1', approved));
+  f.denied.clear();
+  f.links.set('1', ['20']);
+  await assert.rejects(report(f.api, f.store, '1'));
+  assert.equal(f.writes(), 0);
+  assert.doesNotMatch(JSON.stringify([...f.store.records.values()]), /Plover|truck/i);
+});
+test('Simultaneous approvals, retries and ambiguous POST outcomes produce one safe child per action', async () => {
+  const f = environment(),
+    r = await watched(f);
+  const approval = { signature: r.signature, rowKey: r.rows[0].key };
+  const existing = f.api.createIssue.bind(f.api);
+  let sent;
+  f.api.createIssue = async (fields, marker) => {
+    sent = fields;
+    await existing(fields, marker);
+    throw Error('Connection lost.');
+  };
+  await Promise.allSettled([
+    follow(f.api, f.store, '1', approval),
+    follow(f.api, f.store, '1', approval),
+  ]);
+  const first = await follow(f.api, f.store, '1', approval),
+    second = await follow(f.api, f.store, '1', approval);
+  assert.equal(first.url, second.url);
+  assert.equal(f.writes(), 1);
+  assert.deepEqual(sent.parent, { id: '1' });
+  assert.doesNotMatch(JSON.stringify(sent), /Plover|truck|Call back|2 pm/i);
+  f.publish('20', [...f.base, ...f.revision, paragraph('Parking is behind the building.')]);
+  const refreshed = await report(f.api, f.store, '1', { now });
+  await assert.rejects(follow(f.api, f.store, '1', approval));
+  assert.equal(
+    (await follow(f.api, f.store, '1', { ...approval, signature: refreshed.signature })).url,
+    first.url,
+  );
+});
+test('A concurrent edit is retried; stale and unrelated event receipts never replace the latest decision', async () => {
+  const f = environment();
+  await watched(f);
+  const read = f.api.page.bind(f.api);
+  let changed = false;
+  f.api.page = async (i, o, opts) => {
+    const p = await read(i, o, opts);
+    if (i === '20' && !opts?.meta && !opts?.version && !changed) {
+      changed = true;
+      f.publish('20', [
+        ...f.base,
+        heading('Effective 2026-11-12'),
+        paragraph('Friday dock hours run from 3 pm to 5 pm.'),
+      ]);
+    }
+    return p;
+  };
+  const r = await report(f.api, f.store, '1', { now });
+  assert.equal(r.revisions.at(-1).version, 3);
+  assert.equal(r.rows[0].group, 'Unchanged');
+  await processEvent(f.api, f.store, { content: { id: '20', version: 2 } });
+  assert.ok((await report(f.api, f.store, '1')).eventAt);
+  await processEvent(f.api, f.store, { content: { id: '66' } });
+  assert.equal(f.writes(), 0);
+  assert.doesNotMatch(JSON.stringify([...f.store.records.values()]), /Plover|Friday/i);
+});
+test('Only editors can enroll or stop watching; changing sources releases their exact IDs', async () => {
+  const f = environment();
+  f.denied.add('edit1');
+  await assert.rejects(enroll(f.api, f.store, '1', ['10'], '20'));
+  f.denied.clear();
+  await watched(f);
+  f.denied.add('edit1');
+  await assert.rejects(stopWatching(f.api, f.store, '1'));
+  f.denied.clear();
+  await stopWatching(f.api, f.store, '1');
+  assert.equal((await report(f.api, f.store, '1')).mode, 'empty');
+  assert.equal(await f.store.get('source:10'), undefined);
+});
+test('Repeated sample setup creates one issue and two pages and preserves edited source bodies', async () => {
+  const f = environment();
+  const step = (stage) => sampleStep(f.api, f.store, '1', { spaceKey: 'LAB', stage });
+  await Promise.allSettled([step('issue'), step('issue')]);
+  await step('issue');
+  await step('notes');
+  await step('circular');
+  await step('finish');
+  const initialPages = f.source.size;
+  const noteId = f.links.get('101')[0];
+  f.publish(noteId, [paragraph('Edited by the judge.')]);
+  for (const stage of ['issue', 'notes', 'circular', 'finish']) await step(stage);
+  assert.equal(f.writes(), 1);
+  assert.equal(f.source.size, initialPages);
+  assert.equal(f.source.get(noteId).at(-1).blocks[0].text, 'Edited by the judge.');
+});

@@ -1,32 +1,45 @@
-import Resolver from '@forge/resolver';
+import { UserError } from './domain/errors.js';
+import { makeResolver } from '@forge/resolver';
 import { store } from './store.js';
-import { platform, SourceError } from './platform.js';
+import { platform } from './platform.js';
 import { id } from './domain/documents.js';
-import { discover, enroll, follow, processEvent, report, stopWatching } from './workflow.js';
+import {
+  discover,
+  enroll,
+  evidence,
+  follow,
+  processEvent,
+  overview,
+  stopWatching,
+} from './workflow.js';
 import { sampleStep } from './sample.js';
 
-const resolver=new Resolver();
-function define(name,fn) {
-  resolver.define(name,async ({context,payload})=>{
-    if(!context.accountId) return {error:'Sign in to view this property.'};
+function asViewer(fn) {
+  return async ({ context, payload }) => {
+    if (!context.accountId) return { error: 'Sign in to view this property.' };
     try {
-      const issueId=id(context.extension?.issue?.id);
-      return {data:await fn(platform(),store,issueId,payload??{})};
-    } catch(e) {
+      const issueId = id(context.extension?.issue?.id);
+      return { data: await fn(platform(), store, issueId, payload ?? {}) };
+    } catch (e) {
+      if (e.name === 'NEEDS_AUTHENTICATION_ERR') throw e; // Forge handles the native consent flow.
       // Never return remote bodies, tokens, partial rows, counts, or error stacks.
-      const expected=e instanceof SourceError || (e.constructor===Error && /^[A-Z][^{}\n]*[.!)]$/.test(e.message) && e.message.length<180);
-      return {error:expected?e.message:'The source check could not finish. Check access and retry.'};
+      const expected = e instanceof UserError;
+      return {
+        error: expected ? e.message : 'The source check could not finish. Check access and retry.',
+      };
     }
-  });
+  };
 }
-define('report',(a,s,i)=>report(a,s,i));
-define('discover',(a,s,i)=>discover(a,i));
-define('enroll',(a,s,i,p)=>enroll(a,s,i,p.notes,p.circular));
-define('stop',stopWatching);
-define('approve',follow);
-define('sample',sampleStep);
-export const handler=resolver.getDefinitions();
+export const handler = makeResolver({
+  report: asViewer(overview),
+  evidence: asViewer(evidence),
+  discover: asViewer((a, s, i) => discover(a, i)),
+  enroll: asViewer((a, s, i, p) => enroll(a, s, i, p.notes, p.circular)),
+  stop: asViewer(stopWatching),
+  approve: asViewer(follow),
+  sample: asViewer(sampleStep),
+});
 export async function sourceEvent(event) {
   // Re-evaluate exact opted-in records only. Background access can persist revision receipts only.
-  await processEvent(platform(true),store,event);
+  await processEvent(platform(true), store, event);
 }
