@@ -1,0 +1,165 @@
+import { createHash } from 'node:crypto';
+import { sourceRef } from './documents.js';
+
+export const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const datePattern = /\b\d{4}-\d{2}-\d{2}\b/g;
+const zonePattern = /\b(?:UTC|[A-Z][A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?)\b/g;
+const dayPattern = /\b(weekdays?|saturdays?|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?)\b/gi;
+const clockPattern = /\b(noon|midnight|(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:am|pm))\b/gi;
+const areaPattern = /\b(\d{1,3}(?:,\d{3})+|\d+)\s*(?:usable\s+)?(?:sq\.?\s*ft\.?|square\s+feet|ft²)(?!\w)/gi;
+const unsure = /\b(?:might|maybe|possibly|pending|tbd|unless|except|occasionally|sometimes|subject to|approximately|roughly|tentative|alternatively|or|not|cannot|can't|never|no longer|by appointment|at most|maximum|less than|greater than|more than|up to|gross|rentable|overnight|holidays?)\b/i;
+const statusPattern = /^(.*?)\s*(?:[—–|:]\s*|\s+-\s+|\s+)(?:(?:has|had)\s+)?(passed|declined|rejected|shortlisted|short-listed|on the shortlist)\b(.*)$/i;
+const unique = values => [...new Set(values)];
+const daysOf = text => unique([...text.matchAll(dayPattern)].map(m => m[1].toLowerCase().replace(/s$/, '')));
+const clocksOf = text => [...text.matchAll(clockPattern)].map(m => {
+  const clock = m[1].toLowerCase().replace(/\s/g,'');
+  if (clock === 'noon') return 720;
+  if (clock === 'midnight') return 0;
+  const [,h,min,ampm] = /^(\d+)(?::(\d+))?(am|pm)$/.exec(clock);
+  return (+h % 12 + (ampm === 'pm' ? 12 : 0)) * 60 + +(min ?? 0);
+});
+const areaOf = text => [...text.matchAll(areaPattern)].map(m => Number(m[1].replaceAll(',','')));
+function datesOf(text) {
+  return unique([...text.matchAll(datePattern)].map(m => {
+    const stamp = new Date(m[0] + 'T12:00:00Z');
+    return Number.isFinite(+stamp) && stamp.toISOString().startsWith(m[0]) ? m[0] : '?';
+  }));
+}
+function metadata(page) {
+  const zones = unique(page.blocks.flatMap(b => [...b.text.matchAll(zonePattern)].map(m => m[0])));
+  if (zones.length !== 1) return null;
+  try { new Intl.DateTimeFormat('en',{timeZone:zones[0]}); return zones[0]; } catch { return null; }
+}
+function localDate(now, zone) {
+  const parts = new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const named = Object.fromEntries(parts.map(p => [p.type,p.value]));
+  return [named.year,named.month,named.day].join('-');
+}
+function pieces(text) {
+  return text.split(/(?<=[.!?])\s+(?=[A-Z])|[\n;]+|\s+(?:and|but|plus)\s+|,\s+(?=[A-Za-z])/i).map(x=>x.trim()).filter(Boolean);
+}
+function requirement(clause) {
+  if (unsure.test(clause)) return null;
+  const areas = areaOf(clause), times = clocksOf(clause), days = daysOf(clause);
+  if (areas.length === 1 && areas[0] > 0 && /\busable\b/i.test(clause) && /\b(?:minimum|at least|needs?|requires?|no fewer than)\b/i.test(clause) && !times.length) {
+    return {key:'area',value:areas[0]};
+  }
+  if (times.length === 1 && days.length === 1 && !areas.length && /\b(?:dock|deliver\w*|truck|receiv\w*|unload\w*|pickup|collection|loading)\b/i.test(clause) && !/\b(?:after|before|until|between|from|earliest|latest)\b/i.test(clause)) {
+    return {key:days[0],value:times[0]};
+  }
+  return null;
+}
+function decisions(page) {
+  const results = [];
+  let date, current;
+  for (const {text,kind} of page.blocks) {
+    const dates = datesOf(text);
+    const match = statusPattern.exec(text);
+    if (match && match[1].trim() && match[1].length <= 100) {
+      current = {client:match[1].trim(), status:/short/i.test(match[2])?'Shortlisted':'Passed',date:dates.length===1?dates[0]:dates.length?'?':date, passages:[], requirements:[], source:sourceRef(page),zone:metadata(page)};
+      results.push(current);
+      const remainder = match[3].replace(datePattern,'').replace(/^[\s.|,:—–-]+|[\s.|,:—–-]+$/g,'');
+      if (remainder) addPassage(current,text,remainder);
+    } else if ((kind === 'heading' || !current) && dates.length) {
+      date = dates.length===1 ? dates[0] : '?';
+      current = null;
+    } else if (kind === 'heading') {
+      current = null;
+    } else if (current) addPassage(current,text,text);
+  }
+  return results;
+}
+function addPassage(row,quote,body) {
+  row.passages.push(quote);
+  for (const clause of pieces(body)) {
+    const req = requirement(clause);
+    if (req) row.requirements.push(req);
+    else row.unclear = true;
+  }
+}
+function landlord(page) {
+  const facts=[];
+  let effective;
+  for (const {text,kind} of page.blocks) {
+    const dates = datesOf(text);
+    if (/\b(?:effective|in effect|as of|applies from)\b/i.test(text)) {
+      effective = dates.length === 1 ? dates[0] : '?';
+    } else if (kind === 'heading' && dates.length) effective = '?';
+    if (kind==='heading' && !daysOf(text).length && !areaOf(text).length && !unsure.test(text)) continue;
+    for (const clause of pieces(text)) {
+      const days = daysOf(clause);
+      const area = areaOf(clause);
+      const isArea = /\b(?:area|floor|usable|size|square feet|sq\.?\s*ft|sqm)\b/i.test(clause);
+      const isDock = /\b(?:dock|loading|receiving|deliveries|delivery)\b/i.test(clause);
+      if (!isArea && !isDock) continue;
+      const keys = [...(isArea ? ['area'] : []), ...(isDock ? (days.length?days:['any-day']) : [])];
+      for (const key of keys) {
+        let value=null;
+        if (!unsure.test(clause) && !(isDock && isArea)) {
+          if (key === 'area' && area.length===1 && area[0]>0 && /\busable\b/i.test(clause)) value=area[0];
+          const clocks=clocksOf(clause);
+          if (key!=='area' && days.length===1) {
+            if (!clocks.length && /\bclosed\b/i.test(clause)) value={closed:true};
+            else if (clocks.length===2 && clocks[0]<clocks[1] && /\b(?:to|until|through|between)\b|[–-]/i.test(clause)) value={start:clocks[0],end:clocks[1]};
+            else if (clocks.length===1 && /\b(?:until|clos(?:e|es|ing)(?:\s+(?:at|to))?)\s+/i.test(clause)) value={end:clocks[0]};
+          }
+        }
+        facts.push({key,value,date:effective,quote:text,source:sourceRef(page)});
+      }
+    }
+  }
+  return facts;
+}
+const weekdays=['monday','tuesday','wednesday','thursday','friday'];
+function factAt(facts,key,date) {
+  const matches=facts.filter(f=>f.key===key || (key!=='area' && f.key==='any-day') || (weekdays.includes(key) && f.key==='weekday') || (key==='weekday' && weekdays.includes(f.key)));
+  if(matches.some(f=>!f.date||f.date==='?')) return null;
+  const active=matches.filter(f=>f.date<=date).sort((a,b)=>b.date.localeCompare(a.date));
+  const first=active[0];
+  if(!first || first.value===null || first.key==='any-day' || (key==='weekday' && first.key!=='weekday')) return null;
+  if(active.some(f=>f.date===first.date && JSON.stringify(f.value)!==JSON.stringify(first.value))) return null;
+  return first;
+}
+function fit(req,fact) {
+  if(!fact) return null;
+  if(req.key==='area') return req.value<=fact.value;
+  if(fact.value.closed || req.value >= fact.value.end) return false;
+  if(fact.value.start===undefined) return null;
+  return req.value >= fact.value.start;
+}
+function clock(minutes) {
+  const h=Math.floor(minutes/60);
+  return (h%12||12)+(minutes%60?':'+String(minutes%60).padStart(2,'0'):'')+(h<12?' am':' pm');
+}
+function explain(req,fact,pass) {
+  if(req.key==='area') return 'The unit offers '+fact.value.toLocaleString('en-US')+' usable sq ft against a '+req.value.toLocaleString('en-US')+' sq ft minimum.';
+  const day=req.key.charAt(0).toUpperCase()+req.key.slice(1);
+  const state=fact.value.closed?'is closed':fact.value.start===undefined?'closes at '+clock(fact.value.end):'runs from '+clock(fact.value.start)+' to '+clock(fact.value.end);
+  return day+' dock access '+state+', '+(pass?'covering':'excluding')+' the '+clock(req.value)+' delivery.';
+}
+export function evaluate({notes,circular,baseline=circular,now=new Date()}) {
+  const zone=metadata(circular), oldZone=metadata(baseline);
+  const today=zone?localDate(now,zone):'';
+  const latest=landlord(circular), earlier=landlord(baseline);
+  const all=notes.flatMap(decisions);
+  const rows=all.map(d=>{
+    const key=fingerprint([d.source.id,d.client.toLowerCase(),d.status]);
+    const row={key,client:d.client,status:d.status,date:d.date,zone:d.zone,source:d.source,quotes:d.passages,group:'Needs review',summary:'Confirm the decision date, local time zone and every recorded requirement.',evidence:[]};
+    if(!zone || zone!==d.zone || oldZone!==zone || !d.date || d.date==='?' || d.date>today || d.unclear || !d.requirements.length) return row;
+    if(all.filter(other=>other.client.toLowerCase()===d.client.toLowerCase()).length>1) return {...row,summary:'More than one decision names this client. Confirm the current decision.'};
+    const results=d.requirements.map(req=>{
+      const before=factAt(earlier,req.key,d.date), after=factAt(latest,req.key,today);
+      return {req,before,after,was:fit(req,before),is:fit(req,after)};
+    });
+    row.evidence=results.map(r=>({before:r.before,after:r.after}));
+    if(results.some(r=>r.is===null || r.was===null)) return {...row,summary:'The dated terms do not establish every required condition.'};
+    const passed=d.status==='Passed', onceFit=results.every(r=>r.was), nowFit=results.every(r=>r.is);
+    if((passed && onceFit)||(!passed && !onceFit)) return {...row,summary:'The original terms and recorded decision disagree. Check the tour date and reason.'};
+    row.group=passed&&nowFit?'Call back':!passed&&!nowFit?'At risk':'Unchanged';
+    const decisive=results.find(r=>r.was!==r.is && (passed?r.is:!r.is))??results.find(r=>!r.is)??results[0];
+    row.summary=explain(decisive.req,decisive.after,decisive.is);
+    row.actionKey=fingerprint([key,d.status,d.date,d.requirements,row.group,results.map(r=>[r.after.key,r.after.value])]);
+    return row;
+  });
+  return rows.sort((a,b)=>a.client.localeCompare(b.client,'en') || a.key.localeCompare(b.key));
+}

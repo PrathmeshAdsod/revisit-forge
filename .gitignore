@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.forge/
+.env*
+*.log
+*.mp4
+scratch/
+artifacts/
+.DS_Store
