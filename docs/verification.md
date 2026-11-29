@@ -1,0 +1,30 @@
+# Release verification
+
+## Evidence on November 29, 2026
+
+| Surface | Result |
+| --- | --- |
+| Local | The Node test suite exercises decisions, live-source replacement, permissions, exact source binding, evidence disclosure, event ordering, simultaneous approvals, lost responses and repeated sample loading. The UI bundle builds. The resolver and event entry points load against the pinned Forge packages. |
+| Chrome, product UI | Created a dedicated Jira business project, a fictional property, a tour note and a landlord circular. Saved both links on the property in native Jira. Changed the circular in native Confluence. |
+| Authenticated product APIs | The Jira issue description contained both exact page links. The project creation metadata exposed a subtask type. Confluence returned the published decision at v1, current circular at v2 and historical circular at v1. |
+| Source comparison | Ran the local evaluator on the text read from those real product responses. A fictional Tuesday 3 pm delivery changed from unchanged under the v1 closure to Call back under the v2 1–4 pm window. The API reads used the signed-in Chrome user. |
+| Local browser panel | Chrome keyboard navigation opened a decision and its evidence. Approval and cancel controls were reachable. At 390 px the evidence stacked without horizontal overflow. |
+| Forge | The CLI was unauthenticated. Registration stopped at login, and lint stopped for the missing registered app ID. Production deployment, sharing, independent install, event delivery, installed Jira embed and actual subtask creation via Revisit are pending. |
+| Costs | Account billing showed Jira and Confluence Standard at one user each, both with a USD 0.00 next-bill estimate for December 28. Developer Console displayed no assigned apps or existing Developer Space in the selector. A Revisit usage dashboard was unavailable. The underlying developer-program licence and its expiry were not established by those billing rows. |
+
+Both product subscription detail pages also warn that the subscriptions will deactivate without a payment method by December 28. That date precedes judging. The hosted shortcut on this site cannot be promised through February on the current evidence. The event documents a free 90-day developer site. Verify its actual expiry and the separate Forge usage allowance after login before relying on it. [Event resources](https://codegeist2026.devpost.com/resources)
+
+No broker pilot or time-saved study has been conducted.
+
+## Installed acceptance
+
+Run this matrix with actual identities after registration. Capture the issue key, each source link and revision, and the resulting subtask for each run. Keep redacted review notes outside the private source tree if they contain account information.
+
+1. **Fresh, empty install.** A second site administrator uses the production install link. Skip sample setup. A judge chooses new client and unit names and supported terms, authors both native pages, links them to a new property and opts in. Reword and move a passage in Confluence, publish an effective landlord amendment, reopen evidence, then approve and open the real subtask.
+2. **A, changing decisions.** Load the fictional example. Verify Cedar under Call back, Northline under At risk and Elm under Unchanged. Append a parking-only amendment without altering the dock terms. Recheck. Verify the action list and number of tasks remain unchanged.
+3. **B, replacing evidence.** Edit Saturday opening to 10 am. Cedar leaves Call back and Northline stays at risk. Move and reword Cedar’s reason to an 11 am flour delivery. Verify the exact revised text and revision. Remove the reason. Confirm the call is withdrawn.
+4. **C, separation and access.** Add a fourth client with a new requirement after deployment. Create a similarly named second unit with its own dedicated source IDs. Try contradictory effective dates. Revoke the secondary viewer’s access to a cited page after a successful view. Reopen the disclosure, refresh, and attempt approval. Verify the viewer receives no private name, count, quote or writable action, including in the resolver response.
+5. **D, write and concurrency.** Approve one action, open the created Jira item, and retry from two sessions. Verify both lead to the same key. While a recheck is running, publish another edit. Compare the result and revision receipt with the latest Confluence version. Check an unrelated subsequent edit preserves an unresolved risk.
+6. **Hands-on usability.** Navigate the installed iframe from the keyboard at desktop and narrow widths. Verify first run, loading, access denial, source removal, no-action, ambiguous and retry states. Observe a background receipt after a published edit and compare it with a manual recheck. Record actual event lag.
+7. **Hosted reviewer.** Use a named identity with product access, Browse Projects, Edit Issues and Create Issues in the fictional project and view/edit on its two fictional pages. Give the sample builder Link Issues and space-level page creation only if they will run setup. Existing site admins install the app. Verify available product seats and resulting price before inviting. A restricted viewer is a separate identity without one cited page. External invitations require the owner’s designated identity and permission.
+8. **Release.** Inspect Usage and charges, verify production install on the second site, and keep the same working distribution link and sample through the end of judging. The published judging period ends February 3, 2027 at 5 pm Pacific, February 4 at 6:30 am IST. Check for organizer updates before withdrawing access. [Official rules](https://codegeist2026.devpost.com/rules)
