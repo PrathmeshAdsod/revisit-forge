@@ -1,0 +1,53 @@
+modules:
+  jira:issuePanel:
+    - key: revisit-property
+      title: Revisit
+      icon: resource:icons;revisit.svg
+      resource: workspace
+      resolver:
+        function: resolver
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: source-event
+      handler: index.sourceEvent
+  trigger:
+    - key: landlord-and-tour-edits
+      function: source-event
+      events:
+        - avi:confluence:updated:page
+        - avi:confluence:moved:page
+        - avi:confluence:archived:page
+        - avi:confluence:permissions_updated:page
+resources:
+  - key: workspace
+    path: dist
+  - key: icons
+    path: assets
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - read:confluence-content.summary
+    - storage:app
+app:
+  storage:
+    entities:
+      - name: association
+        attributes:
+          generation:
+            type: string
+          data:
+            type: any
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
