@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { setImmediate as settle } from 'node:timers/promises';
+import { JSDOM } from 'jsdom';
+import { mount } from '../ui/screen.js';
 import {
+  discover,
   enroll,
   report,
   follow,
@@ -12,6 +17,7 @@ import {
 import { sampleStep } from '../src/sample.js';
 
 const now = new Date('2026-11-29T12:00:00Z');
+test.beforeEach((t) => t.mock.timers.enable({ apis: ['Date'], now }));
 function memory() {
   const records = new Map();
   const generations = new Map();
@@ -159,6 +165,76 @@ async function watched(f) {
   f.publish('20', [...f.base, ...f.revision]);
   return report(f.api, f.store, '1', { now });
 }
+
+test('Broker uses the panel with original records, checks a published edit and approves one follow-up', async (t) => {
+  const f = environment();
+  const html = await readFile(new URL('../ui/index.html', import.meta.url), 'utf8');
+  const dom = new JSDOM(html, { pretendToBeVisual: true });
+  const { document, Option } = dom.window;
+  Object.assign(globalThis, { document, Option });
+  const root = document.getElementById('app');
+  const visited = [];
+  const services = {
+    report: () => overview(f.api, f.store, '1'),
+    discover: () => discover(f.api, '1'),
+    enroll: ({ notes, circular }) => enroll(f.api, f.store, '1', notes, circular),
+    evidence: (args) => evidence(f.api, f.store, '1', args),
+    approve: (args) => follow(f.api, f.store, '1', args),
+  };
+  const dispose = mount(root, (name, args) => services[name](args), (url) => visited.push(url));
+  t.after(() => {
+    dispose();
+    dom.window.close();
+    delete globalThis.document;
+    delete globalThis.Option;
+  });
+  async function click(label) {
+    const target = [...root.querySelectorAll('button, a')].find((node) => node.textContent === label);
+    assert.ok(target, label);
+    target.click();
+    await settle();
+  }
+  async function openDecision() {
+    const row = root.querySelector('section.group .row');
+    assert.ok(row);
+    const toggled = new Promise((resolve) => row.addEventListener('toggle', resolve, { once: true }));
+    row.open = true;
+    await toggled;
+    await settle();
+  }
+  await settle();
+  assert.equal(root.querySelector('h1').textContent, 'Watch this property');
+  await click('Use my own data');
+  root.querySelector('input[value="10"]').checked = true;
+  root.querySelector('select').value = '20';
+  await click('Watch this unit');
+  assert.match(root.textContent, /Unchanged \(1\)/);
+
+  f.publish('20', [...f.base, ...f.revision]);
+  await click('Recheck now');
+  assert.match(root.textContent, /Call back/);
+  await openDecision();
+  assert.equal(root.querySelector('blockquote').textContent, f.tour.at(-1).text);
+  assert.match(root.textContent, /Page 20 · v2/);
+  assert.equal(f.writes(), 0);
+  await click('Create follow-up');
+  assert.equal(f.writes(), 0);
+  await click('Approve and create');
+  await click('Open Jira follow-up');
+  await click('Recheck now');
+  await openDecision();
+  await click('Create follow-up');
+  await click('Approve and create');
+  await click('Open Jira follow-up');
+  assert.equal(f.writes(), 1);
+  assert.equal(visited.length, 2);
+  assert.equal(visited[0], visited[1]);
+
+  f.denied.add('10');
+  await click('Recheck now');
+  assert.equal(root.querySelector('h1').textContent, 'Evidence unavailable');
+  assert.doesNotMatch(root.textContent, /Plover Bindery|Call back|Unchanged \(1\)/);
+});
 test('Collapsed rows exclude excerpts; expanding after permission revocation returns no detail', async () => {
   const f = environment();
   await watched(f);
