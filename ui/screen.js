@@ -67,12 +67,14 @@ export function mount(root, call, open) {
   }
   function refresh() {
     // Remove displayed evidence while renewing the viewer's access.
+    const restoreFocus = root.contains(document.activeElement);
     reset('Checking property sources…');
     return run('Reading Jira and Confluence.', async (valid) => {
       const data = await call('report', {});
       if (valid()) {
         if (data.mode === 'empty') first(data.issue);
         else ready(data);
+        if (restoreFocus && document.hasFocus()) root.querySelector('h1').focus();
         announce('Source check complete.');
       }
     });
@@ -119,7 +121,7 @@ export function mount(root, call, open) {
     run('Finding linked pages.', async (valid) => {
       const { candidates } = await call('discover', {});
       if (!valid()) return;
-      reset('Choose the evidence', issue.key);
+      reset('Choose the evidence', issue.key).querySelector('h1').focus();
       root.append(
         el(
           'p',
@@ -142,35 +144,44 @@ export function mount(root, call, open) {
           const label = el('label', undefined, 'check'),
             input = el('input');
           input.type = 'checkbox';
+          input.name = 'tourPage';
           input.value = p.id;
           label.append(input, document.createTextNode(' ' + p.title));
           field.append(label);
         }
         const label = el('label', 'Landlord circular'),
           select = el('select');
+        select.name = 'landlordCircular';
         select.append(new Option('Choose a page', ''));
         for (const p of candidates) select.append(new Option(p.title, p.id));
         label.append(select);
         area.append(field, label);
         const msg = el('p', undefined, 'meta');
+        msg.id = 'source-selection-error';
         msg.setAttribute('role', 'alert');
+        field.setAttribute('aria-describedby', msg.id);
+        select.setAttribute('aria-describedby', msg.id);
+        area.addEventListener('change', () => {
+          msg.textContent = '';
+        });
         area.append(
           button(
             'Watch this unit',
             () => {
               const notes = [...field.querySelectorAll(':checked')].map((i) => i.value);
-              if (
-                !notes.length ||
-                notes.length > 4 ||
-                !select.value ||
-                notes.includes(select.value)
-              ) {
-                msg.textContent = 'Select one to four tour pages and a separate circular.';
+              if (!notes.length || notes.length > 4) {
+                msg.textContent = 'Choose between one and four tour decision pages.';
+                field.querySelector('input').focus();
                 return;
               }
-              run('Saving source links.', async () => {
+              if (!select.value || notes.includes(select.value)) {
+                msg.textContent = 'Choose a separate landlord circular from the list.';
+                select.focus();
+                return;
+              }
+              run('Saving source links.', async (valid) => {
                 await call('enroll', { notes, circular: select.value });
-                await refresh();
+                if (valid()) await refresh();
               });
             },
             'primary',
@@ -187,7 +198,7 @@ export function mount(root, call, open) {
     });
   }
   function sample(issue) {
-    reset('Load a fictional sample', issue.key);
+    reset('Load a fictional sample', issue.key).querySelector('h1').focus();
     root.append(
       el(
         'p',
@@ -197,24 +208,32 @@ export function mount(root, call, open) {
     );
     const label = el('label', 'Confluence space key'),
       input = el('input');
-    input.placeholder = 'Space key';
+    input.name = 'spaceKey';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
     label.append(input);
     const status = el('p', undefined, 'meta');
+    status.id = 'sample-status';
+    input.setAttribute('aria-describedby', status.id);
     status.setAttribute('role', 'status');
     root.append(
       label,
       button(
         'Create sample sources',
         () =>
-          run('Setting up the sample.', async () => {
+          run('Setting up the sample.', async (valid) => {
             if (!input.value.trim()) {
               input.focus();
               status.textContent = 'Enter a space key.';
               return;
             }
             let result;
+            const spaceKey = input.value.trim();
+            input.readOnly = true;
             for (const stage of ['issue', 'notes', 'circular', 'finish']) {
-              result = await call('sample', { spaceKey: input.value.trim(), stage });
+              if (!valid()) return;
+              result = await call('sample', { spaceKey, stage });
+              if (!valid()) return;
               status.textContent = result.step;
             }
             reset('Sample property ready');
@@ -226,6 +245,7 @@ export function mount(root, call, open) {
                 'meta',
               ),
             );
+            root.querySelector('a').focus();
           }),
         'primary',
       ),
@@ -254,13 +274,17 @@ export function mount(root, call, open) {
     d.addEventListener('toggle', async () => {
       const attempt = ++loadNumber;
       detail.replaceChildren();
+      detail.removeAttribute('aria-busy');
       if (!d.open) return;
+      detail.setAttribute('aria-busy', 'true');
       detail.append(el('p', 'Checking access to evidence…', 'meta'));
       try {
         const verified = await call('evidence', { rowKey: row.key, signature: data.signature });
         if (d.open && d.isConnected && loadNumber === attempt) {
           detail.replaceChildren();
           renderEvidence(detail, verified, data);
+          detail.removeAttribute('aria-busy');
+          announce('Evidence ready.');
         }
       } catch (err) {
         if (d.isConnected && loadNumber === attempt) error(err);
@@ -323,11 +347,12 @@ export function mount(root, call, open) {
             const approve = button(
               'Approve and create',
               () =>
-                run('Checking access and creating the linked work item.', async () => {
+                run('Checking access and creating the linked work item.', async (valid) => {
                   const result = await call('approve', {
                     rowKey: row.key,
                     signature: data.signature,
                   });
+                  if (!valid() || !action.isConnected) return;
                   action.replaceChildren(link('Open Jira follow-up', result.url));
                   action.firstChild.focus();
                   announce('The linked follow-up is ready.');
@@ -337,7 +362,7 @@ export function mount(root, call, open) {
             action.replaceChildren(
               el(
                 'p',
-                'Create a subtask here titled “Review changed property terms with the broker”. Only that title and the property link will be visible to its audience.',
+                'Create a Jira subtask titled “Review changed property terms with the broker”. It links to this property. The client’s name and quoted passages stay in Revisit.',
               ),
               approve,
               button('Cancel', () => {
@@ -408,9 +433,9 @@ export function mount(root, call, open) {
     sources.append(
       button('Change sources', () => {
         const confirm = button('Stop watching this unit', () =>
-          run('Removing source associations.', async () => {
+          run('Removing source associations.', async (valid) => {
             await call('stop', {});
-            await refresh();
+            if (valid()) await refresh();
           }),
         );
         sources.append(
@@ -428,6 +453,7 @@ export function mount(root, call, open) {
   const regain = () => {
     if (document.hidden) {
       request++;
+      announce('');
       reset('Checking property sources…');
     } else refresh();
   };

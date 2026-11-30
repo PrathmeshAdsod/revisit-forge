@@ -16,6 +16,25 @@ Both product subscription detail pages also warn that the subscriptions will dea
 
 No broker pilot or time-saved study has been conducted.
 
+## November 30 local walkthrough and cost estimate
+
+With one already watched property, one tour page and one circular, the local workflow harness counted storage operations for a single broker. It used the production evaluator and workflow with in-memory Jira, Confluence and storage adapters. Setup, switching tabs, retries and other users are outside this count.
+
+| Step | Forge handler entries in the equivalent installed flow | Storage reads | Storage writes |
+| --- | ---: | ---: | ---: |
+| Open the property panel | 1 | 3 | 0 |
+| Process one circular edit | 1 | 4 | 1 |
+| Recheck now | 1 | 3 | 0 |
+| Expand one client's evidence | 1 | 3 | 0 |
+| Approve the first follow-up | 1 | 6 | 2 |
+| **Total** | **5** | **19** | **3** |
+
+At the configured 256 MB, five invocations averaging five billed seconds apiece would consume 6.25 GB-seconds. Ten such walkthroughs would use 62.5 of the app's 200,000 monthly GB-seconds. Storage is metered in bytes. The operation counts above cannot establish the billed byte total. An unrelated Confluence page edit in the harness caused one lookup even when there was no matching property. Busy sites, other installations and development activity also use the allowance. Check the actual Functions, KVS and Logs usage in Developer Console after the first installed run and before distributing the link. [Forge pricing](https://developer.atlassian.com/platform/forge/forge-platform-pricing/) · [Event filtering and cost](https://developer.atlassian.com/platform/forge/optimise-forge-costs/)
+
+Distribute the installation URL to the judges through their testing instructions. Keep it out of the public video and promotional copy. An external site administrator who obtains the URL can install. Disabling sharing blocks new installs and generally leaves existing installations active. Atlassian emails eligible contributors as each resource reaches 50%, 75%, 90% and 100% of its allowance. Those alerts require a Developer Space and completed consent and do not stop billing. [Distribution controls](https://developer.atlassian.com/platform/forge/distribute-your-apps/) · [Usage alerts](https://developer.atlassian.com/platform/forge/usage-alerts/)
+
+Local DOM interaction checks verified keyboard focus on the source-selection and sample screens, separate validation for tour pages and circulars, evidence-ready announcements, and interruption of sample setup when the tab is hidden. The installed Jira iframe and assistive technology checks still need a live installation.
+
 ## Installed acceptance
 
 Run this matrix with actual identities after registration. Capture the issue key, each source link and revision, and the resulting subtask for each run. Keep redacted review notes outside the private source tree if they contain account information.

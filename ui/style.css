@@ -17,6 +17,7 @@ main {
   max-width: 980px;
   padding: clamp(12px, 3vw, 30px);
   margin: auto;
+  overflow-wrap: anywhere;
 }
 h1,
 h2,
@@ -25,6 +26,7 @@ p {
   margin: 0;
 }
 h1 {
+  text-wrap: balance;
   font-size: clamp(21px, 4vw, 30px);
   line-height: 1.2;
   letter-spacing: -0.035em;
@@ -87,7 +89,7 @@ small {
 .action-label {
   display: inline-block;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
   padding: 2px 8px;
 }
@@ -155,6 +157,11 @@ select,
 input {
   font: inherit;
 }
+button,
+summary,
+a {
+  touch-action: manipulation;
+}
 button {
   border: 1px solid #a8b8b2;
   border-radius: 5px;
@@ -181,6 +188,9 @@ a {
   text-decoration: underline;
   overflow-wrap: anywhere;
 }
+a:hover {
+  text-decoration-thickness: 2px;
+}
 button:focus-visible,
 summary:focus-visible,
 a:focus-visible,
@@ -193,6 +203,7 @@ summary {
   cursor: pointer;
 }
 fieldset {
+  min-inline-size: 0;
   border: 0;
   padding: 0;
   margin: 12px 0;
