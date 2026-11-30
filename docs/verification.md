@@ -16,6 +16,14 @@ Both product subscription detail pages also warn that the subscriptions will dea
 
 No broker pilot or time-saved study has been conducted.
 
+## Local release check on November 30, 2026
+
+The application builds with Node 24.22.3. All 28 automated tests passed. One test mounts the production issue panel, selects the original property's pages, observes a new circular revision, opens its evidence and submits the approval twice. Both attempts open the same simulated Jira child. Revoking access then removes the client and action counts from the panel. This test uses in-memory product and storage adapters. The installed site still needs the equivalent checks against Forge and real Jira and Confluence permissions.
+
+A regression test reproduced a false callback when a landlord described a closure between two times. Partial-day closures now go to review, and an explicitly open “between noon and 5 pm” window retains the exact source quote. The decision summary also identifies the blocker that remains when only one requirement of a rejected unit clears.
+
+The site-admin quick start and an original-data acceptance walkthrough are in the [installation guide](install.md). The current manifest still needs a registered Forge app ID. The CLI stopped at this prerequisite during lint. Deployment, a real Jira follow-up through the panel, a production installation URL and an independent installation remain unverified.
+
 ## November 30 local walkthrough and cost estimate
 
 With one already watched property, one tour page and one circular, the local workflow harness counted storage operations for a single broker. It used the production evaluator and workflow with in-memory Jira, Confluence and storage adapters. Setup, switching tabs, retries and other users are outside this count.
@@ -49,6 +57,23 @@ These planning scenarios reserve half of every monthly allowance for development
 | An organization with 50 walkthroughs and 200 unrelated page edits per day for 30 days | 7.9 MB per organization | 1,812.5 GB-seconds per organization | About 6 such organizations |
 
 In these examples storage reads reach the planning threshold first. A walkthrough also budgets 6 KB of writes and 5 KB of logs. Actual Forge billing uses measured bytes, duration and usage from every installation and environment. Large page-edit volumes can exceed the allowance even with few brokers. Replace the estimates with real console measurements before wider distribution. [Forge pricing](https://developer.atlassian.com/platform/forge/forge-platform-pricing/)
+
+### Who pays if ten customer sites install?
+
+Each site administrator installs with their own Atlassian account. The organization maintains its Jira and Confluence plan and seats. Revisit charges no app license fee in this link-shared build. Its owner is responsible for Forge usage above the app's monthly allowances. Ten installations share one app allowance. Stopping the owner's demo site leaves independent customer installations in place. [Developer Space billing](https://developer.atlassian.com/platform/forge/developer-space/billing-for-developer-spaces/) · [Demo site lifecycle](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/)
+
+Using the local operation counts and planning assumptions above, ten organizations running ten walkthroughs each month generate 100 walkthroughs. Allow 50 additional unrelated Confluence edits per site per day for 30 days, or 15,000 additional invocations. The table estimates a single month of that activity across all ten sites.
+
+| Meter | Calculation | Estimated use | Monthly free allowance |
+| --- | --- | ---: | ---: |
+| Functions | (100 × 6.25) + (15,000 × 0.25) GB-seconds | 4,375 GB-seconds | 200,000 GB-seconds |
+| Storage reads | (100 × 38) + (15,000 × 1) KB | 18.8 MB | 100 MB |
+| Storage writes | 100 × 6 KB | 0.6 MB | 100 MB |
+| Log writes | (100 × 5) + (15,000 × 1) KB | 15.5 MB | 1,000 MB |
+
+Estimated incremental Forge charge for the modeled activity is **USD 0**. Setup, extra clicks, development traffic, retries, and other events add to those totals. On a busy site an edit can invoke the event handler even if nobody opens Revisit. Check actual usage after the first full installed walkthrough. [Official allowances and overage prices](https://developer.atlassian.com/platform/forge/forge-platform-pricing/)
+
+### Operator controls
 
 The app owner can pause interactive and background work across all installations in a Forge environment. Set `forge variables set -e production REVISIT_PAUSED 1` and redeploy that environment. The paused entry points return before Jira, Confluence or KVS reads and writes. Platform invocations can still consume compute. To resume, unset the variable and redeploy. The pause is an operator control and cannot enforce a currency ceiling. During judging, check usage after the first live run and before expanding distribution. If actual consumption approaches the 50% planning reserve, use the pause and close new sharing while investigating. [Forge environment variables](https://developer.atlassian.com/platform/forge/cli-reference/variables-set/)
 

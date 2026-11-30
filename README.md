@@ -4,9 +4,18 @@
 
 Revisit is a Forge issue panel for industrial tenant brokers who already keep properties in Jira and tour decisions in Confluence. The broker can compare a tenant’s original words with the applicable landlord passage, then approve a linked Jira subtask. A coordinator can record a reason in the tour note once.
 
+| When the landlord changes a term | What the broker sees |
+| --- | --- |
+| All recorded blockers behind a rejection clear | **Call back**, with the newly suitable condition |
+| A shortlisted unit loses a requirement | **At risk**, with the delivery window or size that no longer works |
+| A date, requirement or applicable term is uncertain | **Needs review**, with the source to check |
+| The decision still holds | **Unchanged**, available beneath the call list |
+
+[Installation guide for site admins and brokers](docs/install.md) · [Local and installed verification](docs/verification.md)
+
 ## Try it on your own property
 
-The installation link is pending production deployment and independent installation testing. A site administrator needs Jira and Confluence on the same cloud site. Install into Jira first and connect Confluence on that site. A judge uses their own Atlassian identity. The broker needs access to the property and every selected page. Editing the selection requires Jira Edit Issues. Creating the follow-up requires Create Issues and an available subtask type. Use a standard work item as the parent.
+Production distribution is pending. Once a site admin installs Revisit in Jira and connects Confluence, the following walkthrough starts with an ordinary Jira work item. Each user signs in to their own Atlassian account.
 
 1. Create or open a Jira property issue. Publish a tour page and a landlord circular dedicated to this unit. Paste their canonical Confluence links into the issue description using Jira’s link control, or add them as web links. Save the issue.
 2. Under the issue’s **Apps** controls, open **Revisit → Use my own data**. Select one to four tour pages and one circular. Choose **Watch this unit**. The first circular revision becomes a reference for the original terms.
@@ -35,7 +44,7 @@ Watch the property, then append a dated amendment such as “Effective 2026-11-1
 ### Intake and review
 
 - Published Confluence headings, paragraphs, block quotes, and simple lists are supported. The natural form “Oak Paper declined because our truck arrives Tuesday at 2 pm” also works. Passage order within a client section can change.
-- Supported comparisons cover individual days, weekdays, am/pm point deliveries, and a minimum area in usable square feet. Opening is inclusive and closing is exclusive. State the start and end of a window where possible. An earlier recorded shortlist can establish suitability for a closing-time-only change.
+- Supported comparisons cover individual days, weekdays, am/pm point deliveries, and a minimum area in usable square feet. Opening is inclusive and closing is exclusive. State the start and end of an opening window where possible. A closure for only part of the day goes to review. An earlier recorded shortlist can establish suitability for a closing-time-only change.
 - Use a dated starting schedule and dated amendments. If you replace the entire circular, include the currently applicable terms for each relevant requirement. A missing condition goes to review. One effective date per heading avoids uncertainty. Future terms wait for their local effective date.
 - Each client needs a distinct decision heading or named decision sentence. An explicit status with no reason goes to **Needs review**. Removing the decision entirely withdraws it. Duplicate client names on a property, conflicting conditions, unsupported units, or insufficient evidence cannot authorize a follow-up.
 - This build accepts published native pages. Attachments, scanned PDFs, tables, embedded content and general prose lease interpretation are outside verified intake. Within a supported page, simplify unsupported blocks before evaluation. The broker remains responsible for confirming the quotes.
@@ -53,14 +62,18 @@ Use Node 24.22.1 or newer in the 24.x line and Forge CLI 16. Authenticate locall
 npm ci
 npm run check
 forge whoami
-forge register Revisit
+```
+
+For the first release, run `forge register Revisit` once and select the owner's verified Developer Space. Commit the app ID the CLI writes into the manifest. A checkout containing that ID can proceed directly to lint and deploy. A customer installing Revisit uses the installation guide above.
+
+```sh
 forge lint
 forge deploy -e development
 forge install -e development --site YOUR_SITE.atlassian.net --product jira
 forge install -e development --site YOUR_SITE.atlassian.net --product confluence
 ```
 
-Register once in the owner's verified Developer Space. The CLI writes the real app ID into the manifest. For later releases reuse that ID. After the installed release checks, deploy with `forge deploy -e production`. In Developer Console open **Distribution → Edit → Sharing**, select Jira and Confluence, and copy the installation URL. Test the link on an independent site with sample setup skipped. Distribution uses Forge link sharing and the source repository stays private. [Forge compatibility](https://developer.atlassian.com/platform/forge/app-compatibility/) · [Sharing an app](https://developer.atlassian.com/platform/forge/distribute-your-apps/)
+Verify the installed workflow, then deploy with `forge deploy -e production`. Under **Distribution → Edit** in Developer Console, choose **Sharing** for external site admins and select Jira and Confluence. Copy the generated link. Exercise it on an independent site, skip sample setup and confirm a real follow-up opens before distributing the link. The source repository stays private. [Forge compatibility](https://developer.atlassian.com/platform/forge/app-compatibility/) · [Sharing an app](https://developer.atlassian.com/platform/forge/distribute-your-apps/)
 
 ## Execution, privacy and budget
 
