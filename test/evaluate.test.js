@@ -143,7 +143,8 @@ test('Exact native text and same-site canonical links only', () => {
     linkedPages('https://unit.invalid', issue, [
       { object: { url: 'https://different.invalid/wiki/spaces/S/pages/72/Tours' } },
       { object: { url: 'https://unit.invalid/wiki/pages/viewpage.action?pageId=73' } },
+      { application: { type: 'com.atlassian.confluence' }, object: { url: 'https://unit.invalid/wiki/pages/viewpage.action?pageId=74' } },
     ]),
-    ['72', '73'],
+    { pages: ['72', '73', '74'], descriptionPages: ['72'], webPages: ['73'], mirrorOnlyPages: ['74'] },
   );
 });

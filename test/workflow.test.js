@@ -106,7 +106,8 @@ function environment() {
       if (denied.has('edit' + i)) throw Error('Editing requires permission.');
     },
     async links(item) {
-      return { origin, pages: [...links.get(item.id)] };
+      const pages = [...links.get(item.id)];
+      return { origin, pages, webPages: pages, descriptionPages: [], mirrorOnlyPages: [] };
     },
     async page(i, _origin, { version } = {}) {
       if (denied.has(i)) throw Error('Source unavailable.');
@@ -307,6 +308,28 @@ test('Revoked page access or removed link withholds all rows and blocks writes a
   await assert.rejects(report(f.api, f.store, '1'));
   assert.equal(f.writes(), 0);
   assert.doesNotMatch(JSON.stringify([...f.store.records.values()]), /Plover|truck/i);
+});
+test('A retained Confluence backlink cannot replace the source link selected at enrollment', async () => {
+  const f = environment();
+  let described = ['10'];
+  f.api.links = async () => ({
+    origin: 'https://test.invalid', pages: ['10', '20'], webPages: ['20'],
+    descriptionPages: described, mirrorOnlyPages: described.length ? [] : ['10'],
+  });
+  const result = await watched(f);
+  const approval = { rowKey: result.rows[0].key, signature: result.signature };
+  described = [];
+  await assert.rejects(overview(f.api, f.store, '1'), /no longer linked/);
+  await assert.rejects(evidence(f.api, f.store, '1', approval), /no longer linked/);
+  await assert.rejects(follow(f.api, f.store, '1', approval), /no longer linked/);
+  const legacy = await f.store.get('property:1');
+  delete legacy.descriptionPages;
+  delete legacy.webPages;
+  await f.store.set('property:1', legacy);
+  await assert.rejects(overview(f.api, f.store, '1'), /no longer linked/);
+  described = ['10'];
+  assert.equal((await overview(f.api, f.store, '1')).rows[0].group, 'Call back');
+  assert.equal(f.writes(), 0);
 });
 test('Simultaneous approvals, retries and ambiguous POST outcomes produce one safe child per action', async () => {
   const f = environment(),

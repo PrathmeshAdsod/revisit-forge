@@ -50,6 +50,8 @@ export async function enroll(api, store, issueId, notes, circular) {
     generation: randomUUID(),
     notes: notes.slice().sort(),
     circular,
+    descriptionPages: pageIds.filter((p) => links.descriptionPages.includes(p)),
+    webPages: pageIds.filter((p) => !links.descriptionPages.includes(p) && links.webPages.includes(p)),
     baselineVersion: docs.at(-1).version,
   };
   // One atomic enrollment. Every source belongs to one unit. No partial reservations.
@@ -86,9 +88,17 @@ export async function stopWatching(api, store, issueId) {
   );
 }
 async function sources(api, issue, cfg, meta = false) {
-  const { origin, pages } = await api.links(issue);
+  const { origin, pages, descriptionPages, webPages, mirrorOnlyPages } = await api.links(issue);
   const ids = [...cfg.notes, cfg.circular];
   if (ids.some((p) => !pages.includes(p))) throw new UserError(unavailable);
+  // Older enrollments lack link provenance. Require a visible description or web link
+  // before relying on a retained Confluence backlink for those records.
+  if (cfg.descriptionPages === undefined) {
+    if (ids.some((p) => mirrorOnlyPages.includes(p))) throw new UserError(unavailable);
+  } else if (cfg.descriptionPages.some((p) => !descriptionPages.includes(p)) ||
+             cfg.webPages.some((p) => !webPages.includes(p))) {
+    throw new UserError(unavailable);
+  }
   const all = [];
   for (let index = 0; index < ids.length; index += 2) {
     const pair = ids.slice(index, index + 2);

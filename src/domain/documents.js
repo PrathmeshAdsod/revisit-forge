@@ -44,8 +44,10 @@ export function blocksFromAdf(value) {
 
 // Collect only genuine Jira link fields and canonical URLs on the current site's origin.
 export function linkedPages(origin, issue, remoteLinks) {
-  const ids = new Set();
-  function accept(raw) {
+  const described = new Set();
+  const web = new Set();
+  const mirrored = new Set();
+  function accept(raw, destination) {
     if (typeof raw !== 'string') return;
     let url;
     try {
@@ -57,19 +59,29 @@ export function linkedPages(origin, issue, remoteLinks) {
     const page =
       /^\/wiki\/spaces\/[^/]+\/pages\/(\d+)(?:\/|$)/.exec(url.pathname)?.[1] ??
       (url.pathname === '/wiki/pages/viewpage.action' && url.searchParams.get('pageId'));
-    if (page && validId.test(page)) ids.add(page);
+    if (page && validId.test(page)) destination.add(page);
   }
   function walk(node) {
     if (!node) return;
-    if (['inlineCard', 'blockCard', 'embedCard'].includes(node.type)) accept(node.attrs?.url);
-    for (const mark of node.marks ?? []) if (mark.type === 'link') accept(mark.attrs?.href);
+    if (['inlineCard', 'blockCard', 'embedCard'].includes(node.type)) accept(node.attrs?.url, described);
+    for (const mark of node.marks ?? []) if (mark.type === 'link') accept(mark.attrs?.href, described);
     for (const child of node.content ?? []) walk(child);
   }
   walk(issue.fields.description);
-  for (const link of remoteLinks) accept(link.object?.url);
+  for (const link of remoteLinks) {
+    // Jira can retain its Confluence backlink after a description link is removed.
+    const systemLink = link.application?.type === 'com.atlassian.confluence';
+    accept(link.object?.url, systemLink ? mirrored : web);
+  }
+  const ids = new Set([...described, ...web, ...mirrored]);
   if (ids.size > 12)
     throw new UserError('Link at most 12 candidate Confluence pages on the issue.');
-  return [...ids].sort();
+  return {
+    pages: [...ids].sort(),
+    descriptionPages: [...described],
+    webPages: [...web],
+    mirrorOnlyPages: [...mirrored].filter((page) => !described.has(page) && !web.has(page)),
+  };
 }
 
 export function sourceRef(page) {

@@ -49,7 +49,7 @@ export function platform(asApp = false) {
     ]);
     return {
       origin: new URL(info.baseUrl).origin,
-      pages: linkedPages(new URL(info.baseUrl).origin, issue, remote),
+      ...linkedPages(new URL(info.baseUrl).origin, issue, remote),
     };
   }
   async function page(pageId, origin, { version, meta = false } = {}) {
