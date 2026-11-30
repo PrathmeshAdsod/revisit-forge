@@ -111,6 +111,43 @@ test('An invalid date cannot support an action', () => {
   assert.equal(evaluate({ notes, circular, now })[0].group, 'Needs review');
 });
 
+test('A landlord approval condition withholds a callback across sentences and paragraphs', () => {
+  const reason = 'Our truck arrives Saturday at 9 am.';
+  const opening = 'The Saturday dock is open from 8 am to noon';
+  for (const latest of [
+    opening + ' if the landlord approves each delivery.',
+    opening + '. Prior approval is required.',
+    opening + ', subject to written permission.',
+  ]) {
+    assert.equal(compare(reason, 'Saturday dock closed.', latest, 'Passed').group, 'Needs review');
+  }
+  const notes = [doc('1', ['#Tour 2026-11-02 UTC', '#Vale Press — Passed', reason])];
+  const circular = doc('2', ['#Landlord notice · UTC', '#Effective 2026-11-01', 'Saturday dock closed.',
+    '#Effective 2026-11-10', opening + '.', 'Landlord approval required.']);
+  assert.equal(evaluate({ notes, circular, now })[0].group, 'Needs review');
+  circular.blocks.push({ kind: 'heading', text: 'Effective 2026-11-12' },
+    { kind: 'paragraph', text: opening + '.' });
+  assert.equal(evaluate({ notes, circular, now })[0].group, 'Call back');
+});
+
+test('A separate parking condition preserves both dock actions and the original quote', () => {
+  const opening = 'The Saturday dock is open from 8 am to noon. Parking is by appointment.';
+  const callback = compare('Our truck arrives Saturday at 9 am.', 'Saturday dock closed.', opening, 'Passed');
+  assert.equal(callback.group, 'Call back');
+  assert.equal(callback.evidence[0].after.quote, opening);
+  const closing = 'The weekday dock closes at 6 pm. Visitor parking is by appointment.';
+  assert.equal(compare('Our truck arrives weekdays at 7 pm.', 'The weekday dock closes at 8 pm.', closing).group, 'At risk');
+  const conditional = 'The Saturday dock is open from 8 am to noon. Parking requires approval for dock access.';
+  assert.equal(compare('Our truck arrives Saturday at 9 am.', 'Saturday dock closed.', conditional, 'Passed').group, 'Needs review');
+});
+
+test('Punctuated square-foot units keep their original quote and minimum-area comparison', () => {
+  const row = compare('We need at least 4,000 usable sq. ft.', 'This unit has 3,200 usable sq. ft.',
+    'This unit has 4,000 usable sq. ft.', 'Passed');
+  assert.equal(row.group, 'Call back');
+  assert.equal(row.quotes[0], 'We need at least 4,000 usable sq. ft.');
+});
+
 test('A timed closure or unavailable dock cannot clear a rejection', () => {
   for (const terms of [
     'Monday dock is closed from noon to 5 pm.',

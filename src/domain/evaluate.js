@@ -17,6 +17,12 @@ const areaPattern =
   /\b(\d{1,3}(?:,\d{3})+|\d+)\s*(?:usable\s+)?(?:sq\.?\s*ft\.?|square\s+feet|ft²)(?!\w)/gi;
 const unsure =
   /\b(?:might|maybe|possibly|pending|tbd|unless|except|occasionally|sometimes|subject to|approximately|roughly|tentative|alternatively|or|not|cannot|can't|never|no longer|by appointment|at most|maximum|less than|greater than|more than|up to|gross|rentable|overnight|holidays?)\b/i;
+const conditionalAccess = /\b(?:if|provided|providing|approval|approv(?:es?|ed)|permission|consent|authori[sz]ation|reservation|booking|appointment|advance notice)\b/i;
+const unscopedCondition = /^(?:(?:prior|advance|written|landlord|owner|manager|management)\s+)*(?:approval|permission|consent|authori[sz]ation|reservations?|booking|appointments?)\b|^(?:(?:advance|prior|written) notice (?:is )?required|by appointment|subject to|only if|provided that|unless|except|this (?:requires|depends)|these (?:hours|terms|windows) require)\b/i;
+const dockSubject = /\b(?:dock|loading|receiving|deliveries|delivery)\b/i;
+const areaSubject = /\b(?:area|floor|usable|size|square feet|sq\.?\s*ft|sqm)\b/i;
+const parkingSubject = /^\s*(?:(?:visitor|staff|tenant|overnight|on-site|the)\s+)*parking\b/i;
+const linkedAccess = /\b(?:dock|loading|unload\w*|receiv\w*|deliver\w*|access|entrance|floor|area|usable|truck|window)\b/i;
 const statusPattern =
   /^(.*?)\s*(?:[—–|:]\s*|\s+-\s+|\s+)(?:(?:has|had)\s+)?(passed|declined|rejected|shortlisted|short-listed|on the shortlist)\b(.*)$/i;
 const unique = (values) => [...new Set(values)];
@@ -62,17 +68,21 @@ function localDate(now, zone) {
   const named = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return [named.year, named.month, named.day].join('-');
 }
+function sentences(text) {
+  // A unit abbreviation is part of the sentence. Keep the original block for quoting.
+  return text.replace(/\bsq\.(?=\s*ft\b)/gi, 'sq').split(/(?<=[.!?])\s+|\n+/);
+}
 function pieces(text) {
   return text
     // Normalize only for parsing. The published paragraph remains the evidence quote.
     .replace(betweenClocks, 'from $1 to $2')
-    .split(/(?<=[.!?])\s+(?=[A-Z])|[\n;]+|\s+(?:and|but|plus)\s+|,\s+(?=[A-Za-z])/i)
+    .split(/;+|\s+(?:and|but|plus)\s+|,\s+(?=[A-Za-z])/i)
     .map((x) => x.trim())
     .filter(Boolean);
 }
 function requirement(clause) {
   if (
-    unsure.test(clause) ||
+    unsure.test(clause) || conditionalAccess.test(clause) ||
     /\b(?:without|provided|if|except|excluding|doesn['’]t|can['’]t|won['’]t|only if|needs? (?:both|either))\b/i.test(
       clause,
     ) ||
@@ -106,6 +116,8 @@ function requirement(clause) {
 }
 function decisions(page) {
   const results = [];
+  const zone = metadata(page);
+  const source = sourceRef(page);
   let date, current;
   for (const { text, kind } of page.blocks) {
     const dates = datesOf(text);
@@ -117,8 +129,8 @@ function decisions(page) {
         date: dates.length === 1 ? dates[0] : dates.length ? '?' : date,
         passages: [],
         requirements: [],
-        source: sourceRef(page),
-        zone: metadata(page),
+        source,
+        zone,
       };
       results.push(current);
       const remainder = match[3]
@@ -136,7 +148,7 @@ function decisions(page) {
 }
 function addPassage(row, quote, body) {
   row.passages.push(quote);
-  for (const clause of pieces(body)) {
+  for (const clause of sentences(body).flatMap(pieces)) {
     const req = requirement(clause);
     if (req) row.requirements.push(req);
     else row.unclear = true;
@@ -144,19 +156,33 @@ function addPassage(row, quote, body) {
 }
 function landlord(page) {
   const facts = [];
+  const source = sourceRef(page);
+  const restrictedDates = new Set();
   let effective;
   for (const { text, kind } of page.blocks) {
     const dates = datesOf(text);
     if (/\b(?:effective|in effect|as of|applies from)\b/i.test(text)) {
       effective = dates.length === 1 ? dates[0] : '?';
     } else if (kind === 'heading' && dates.length) effective = '?';
-    if (kind === 'heading' && !daysOf(text).length && !areaOf(text).length && !unsure.test(text))
-      continue;
-    for (const clause of pieces(text)) {
+    // A separately stated parking rule does not change the receiving window.
+    const statements = sentences(text).filter(
+      (part) => !parkingSubject.test(part) || linkedAccess.test(part),
+    );
+    for (const statement of statements) {
+      if (
+        unscopedCondition.test(statement.trim()) &&
+        !dockSubject.test(statement) && !areaSubject.test(statement) && !/\bparking\b/i.test(statement)
+      ) {
+        restrictedDates.add(effective);
+      }
+    }
+    const restricted = statements.some((part) => unsure.test(part) || conditionalAccess.test(part));
+    if (kind === 'heading' && !daysOf(text).length && !areaOf(text).length && !restricted) continue;
+    for (const clause of statements.flatMap(pieces)) {
       const days = daysOf(clause);
       const area = areaOf(clause);
-      const isArea = /\b(?:area|floor|usable|size|square feet|sq\.?\s*ft|sqm)\b/i.test(clause);
-      const isDock = /\b(?:dock|loading|receiving|deliveries|delivery)\b/i.test(clause);
+      const isArea = areaSubject.test(clause);
+      const isDock = dockSubject.test(clause);
       if (!isArea && !isDock) continue;
       const keys = [
         ...(isArea ? ['area'] : []),
@@ -165,7 +191,7 @@ function landlord(page) {
       for (const key of keys) {
         let value = null;
         if (
-          !unsure.test(text) &&
+          !restricted &&
           !/\d\.\d|\b(?:excluding|without|only if|with permission|appointment)\b/i.test(clause) &&
           !(isDock && isArea)
         ) {
@@ -191,9 +217,13 @@ function landlord(page) {
               value = { end: clocks[0] };
           }
         }
-        facts.push({ key, value, date: effective, quote: text, source: sourceRef(page) });
+        facts.push({ key, value, date: effective, quote: text, source });
       }
     }
+  }
+  // Without an explicit subject, an approval condition qualifies the whole dated notice.
+  for (const fact of facts) {
+    if (restrictedDates.has(undefined) || restrictedDates.has(fact.date)) fact.value = null;
   }
   return facts;
 }
@@ -285,10 +315,10 @@ function explain(req, fact, pass, previous) {
 }
 export function evaluate({ notes, circular, baseline = circular, now = new Date() }) {
   const zone = metadata(circular),
-    oldZone = metadata(baseline);
+    oldZone = baseline === circular ? zone : metadata(baseline);
   const today = zone ? localDate(now, zone) : '';
   const latest = landlord(circular),
-    earlier = landlord(baseline);
+    earlier = baseline === circular ? latest : landlord(baseline);
   const all = notes.flatMap(decisions);
   if (all.length > 24 || all.some((d) => d.requirements.length > 8))
     throw new UserError(
