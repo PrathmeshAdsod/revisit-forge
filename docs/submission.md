@@ -18,7 +18,7 @@ Our fictional example pairs a Saturday bakery delivery with an evening weekday l
 
 ## Evidence for the submission owner
 
-The project assumes brokers or coordinators record their reasons. The examples are fictional. Native source creation and revision reads and local evaluation are verified. Insert the independent production installation result and real subtask evidence only after the installed checks pass. No measured time saving, broker adoption, model-assisted extraction or bonus integration is claimed.
+The project assumes brokers or coordinators record their reasons. The examples are fictional. On a separate site, an administrator used the production installation link and skipped the sample. A published Thursday dock amendment reopened Sable Paper Supply's original decision on RTR-1 and broker approval created its child RTR-2. The installed verification record covers source revisions, retries, isolation and the limits of permission testing. There has been no broker pilot or measured time-saving study. [Release evidence](verification.md)
 
 The submission deadline is December 22, 2026 at noon PST, December 23 at 1:30 am IST. The technical, design, impact, innovation and presentation criteria are equally weighted. A working installation URL and public YouTube demonstration are required. The recording below is planned for 2 minutes 25 seconds. [Official rules](https://codegeist2026.devpost.com/rules) · [Event resources](https://codegeist2026.devpost.com/resources)
 
@@ -36,4 +36,4 @@ Record the installed Jira panel and native Confluence pages. Use fictional data,
 | 1:28–2:10 | Cut to the independent installation where sample loading was skipped. Show a judge-chosen property and client, its real source edit and recalculated outcome. Read the actual values, dates and revision on screen. |
 | 2:10–2:25 | Show a removed reason going to review. “Revisit depends on the decision having been written down. When the evidence runs out, the broker sees exactly where to look.” |
 
-**Capture pending.** Record after the installed workflow passes. Review the English video locally, then obtain the owner’s approval for public YouTube upload and final Devpost submission.
+**Capture pending.** The owner will set the video direction before recording. The public YouTube upload and final Devpost submission require the owner’s approval.

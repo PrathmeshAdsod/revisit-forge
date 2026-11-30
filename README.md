@@ -91,4 +91,4 @@ Forge publishes monthly allowances per app of 200,000 GB-seconds of functions, 0
 
 Before sharing, inspect **Developer Console → Revisit → Usage and charges**, including development usage. For consolidated invoices use **Developer Space → Settings → Go to Billing Console**. Use a small judge site and monitor the monthly totals through judging. Keep billing unmodified. If available headroom cannot be established, defer release. [Usage alerts](https://developer.atlassian.com/platform/forge/usage-alerts/)
 
-[Release evidence and installed checks](docs/verification.md) · [Devpost draft and capture script](docs/submission.md)
+[Release evidence and installed checks](docs/verification.md) · [Competition readiness and integration decisions](docs/readiness.md) · [Devpost draft](docs/submission.md)

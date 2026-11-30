@@ -1,11 +1,24 @@
 # Release verification
 
+## Competition audit release · November 30, 2026
+
+| Check | Observed result |
+| --- | --- |
+| Build and deployment | 37 of 37 Node tests passed, the UI bundle built, and Forge lint reported no issues. Forge deployed development 2.4.0 and production 2.5.0. The CLI listed both existing two-product installations as up to date. This release uses the same distribution link and requests no new scopes. |
+| Signed-in development test | On the personal site, Willow's Tuesday 3 pm delivery qualified under the v2 circular. Approval created RBL-2. Reopening the decision showed **RBL-2 · To Do**. Publishing a contradictory Tuesday 9–11 am window in native Confluence produced **Needs review** at circular v3. Both exact quotes appeared with the November 27 effective date. Restoring the original paragraphs produced v4, **Call back**, and the same RBL-2. |
+| Independent production site | The site originally installed through the sharing link. On 2.5.0, RTR-1 reopened the pre-upgrade follow-up **RTR-2 · To Do** from Sable's authorized tour v2 and landlord v2. The earlier quote linked to Confluence's distinct historical page identity for v1. Jira showed RTR-1 as the child's parent. The source chooser on the untracked child had no candidates or sample recommendations. |
+| Production fictional sample | RTR-3 still showed Cedar under **Call back**, Northline under **At risk** and Elm under **Unchanged**. Northline's tour v4 recorded 7 pm. Its circular v5 closed the weekday dock at 6 pm. The sample was left ready for a judge to approve the first task. |
+| Additional regression coverage | Distinct disclosure for duplicate client entries, same-title source selection, hidden or reparented Jira children, confidential historical revisions, and a source edit between approval reads. For a stable tour v1 and circular v1/v2, the approval checked access again and downloaded three document bodies in total, one per revision. These counts come from the local workflow harness. |
+| Billing | Revisit's November dashboard showed 54.2035 GB-seconds used, USD 0 charged and USD 0 forecast when inspected. Reads, writes and logs rounded to 0 GB. This app has no Rovo, Forge LLM, Gemini or external API call path. |
+
+The original clean installation was tested in the earlier release below. This audit exercised an in-place upgrade on that site. The same human administered both sites. A second signed-in restricted identity remains outside the installed evidence. [Install and reproduce](install.md) · [Competition and bonus assessment](readiness.md)
+
 ## Production release on November 30, 2026
 
 | Check | Observed result |
 | --- | --- |
-| Build and registration | Authenticated the owner in Forge, registered Revisit in its Developer Space and committed the app ID. The final checkout passed 31 Node tests, the UI build and Forge lint. |
-| Deployment | The production installation started with version 2.0.0. The retained-link correction shipped as 2.1.0. The final source deployed as production 2.4.0 and development 2.3.0. Both the native and text-attachment properties rendered on the final production release. |
+| Build and registration | Authenticated the owner in Forge, registered Revisit in its Developer Space and committed the app ID. This checkout passed 31 Node tests, the UI build and Forge lint. |
+| Deployment | The production installation started with version 2.0.0. The retained-link correction shipped as 2.1.0. This release deployed as production 2.4.0 and development 2.3.0. Both the native and text-attachment properties rendered in production. |
 | Personal development site | The owner enrolled RBL-1, Canal Works · Unit 7, using its two native Confluence pages. The installed development panel showed Willow Printworks under Call back after Tuesday receiving opened from 1 to 4 pm. |
 | Fresh production install | On a separate active demo site, used the [distribution link](install.md) and the standard site-admin installer. Atlassian confirmed installation in both Jira and Confluence. Forge listed the production installation as up to date. The same owner administered both sites. |
 | Empty installation with original records | Skipped sample setup. Created a Jira project and property RTR-1, Copper Quay · Bay 12, and published two new Confluence pages. The tour page (3932171) records a fictional Thursday 10:30 am delivery. The circular (3866952) records a Thursday closure. Both native links were saved on RTR-1. |
@@ -53,9 +66,9 @@ With one already watched property, one tour page and one circular, the local wor
 | Open the property panel | 1 | 3 | 0 |
 | Process one circular edit | 1 | 4 | 1 |
 | Recheck now | 1 | 3 | 0 |
-| Expand one client's evidence | 1 | 3 | 0 |
+| Expand one actionable client's evidence and look up its approved follow-up | 1 | 4 | 0 |
 | Approve the first follow-up | 1 | 6 | 2 |
-| **Total** | **5** | **19** | **3** |
+| **Total** | **5** | **20** | **3** |
 
 At the configured 256 MB, five invocations averaging five billed seconds apiece would consume 6.25 GB-seconds. Ten such walkthroughs would use 62.5 of the app's 200,000 monthly GB-seconds. Storage is metered in bytes. The operation counts above cannot establish the billed byte total. An unrelated Confluence page edit in the harness caused one lookup even when there was no matching property. Busy sites, other installations and development activity also use the allowance. Check the actual Functions, KVS and Logs usage in Developer Console after the first installed run and before distributing the link. [Forge pricing](https://developer.atlassian.com/platform/forge/forge-platform-pricing/) · [Event filtering and cost](https://developer.atlassian.com/platform/forge/optimise-forge-costs/)
 
@@ -65,16 +78,16 @@ Local DOM interaction checks verified keyboard focus on the source-selection and
 
 ### Monthly capacity for judging
 
-The dedicated Developer Space showed **USD 0 extra usage charges and USD 0 forecast** for November, before any app was assigned. Its cost dashboard says reporting can lag by one hour. The owner approved the Forge overage terms with an operating budget of ₹0. The dashboard was observed before app deployment.
+On November 30, after the earlier installed tests, Revisit's live **Usage and charges** dashboard showed **54.2035 GB-seconds used, USD 0 charged and USD 0 forecast**. Storage reads, storage writes and logs displayed 0 GB at console precision. The dashboard can lag by one hour. The owner approved the Forge overage terms with an operating budget of ₹0.
 
 These planning scenarios reserve half of every monthly allowance for development, setup, retries and variation. Each walkthrough assumes the five calls above, five seconds per call at 256 MB, an average of 2 KB per storage read or write, and 1 KB of logs per call. Each unrelated page edit assumes a single one-second invocation, a 1 KB empty lookup and 1 KB of logs. One organization can have several users. Monthly activity determines capacity. Decimal KB and GB are used below.
 
 | Use in one month | Estimated KVS reads | Estimated compute | Result within the reserved half |
 | --- | ---: | ---: | --- |
-| Ten judges, one walkthrough each, no other edits | 0.38 MB total | 62.5 GB-seconds total | Well below 50 MB of reads and 100,000 GB-seconds |
-| An organization with 10 walkthroughs and no unrelated edits | 0.38 MB per organization | 62.5 GB-seconds per organization | About 131 such organizations |
-| An organization with 10 walkthroughs and 50 unrelated page edits per day for 30 days | 1.88 MB per organization | 437.5 GB-seconds per organization | About 26 such organizations |
-| An organization with 50 walkthroughs and 200 unrelated page edits per day for 30 days | 7.9 MB per organization | 1,812.5 GB-seconds per organization | About 6 such organizations |
+| Ten judges, one walkthrough each, no other edits | 0.40 MB total | 62.5 GB-seconds total | Well below 50 MB of reads and 100,000 GB-seconds |
+| An organization with 10 walkthroughs and no unrelated edits | 0.40 MB per organization | 62.5 GB-seconds per organization | About 125 such organizations |
+| An organization with 10 walkthroughs and 50 unrelated page edits per day for 30 days | 1.90 MB per organization | 437.5 GB-seconds per organization | About 26 such organizations |
+| An organization with 50 walkthroughs and 200 unrelated page edits per day for 30 days | 8.0 MB per organization | 1,812.5 GB-seconds per organization | About 6 such organizations |
 
 In these examples storage reads reach the planning threshold first. A walkthrough also budgets 6 KB of writes and 5 KB of logs. Actual Forge billing uses measured bytes, duration and usage from every installation and environment. Large page-edit volumes can exceed the allowance even with few brokers. Replace the estimates with real console measurements before wider distribution. [Forge pricing](https://developer.atlassian.com/platform/forge/forge-platform-pricing/)
 
@@ -87,7 +100,7 @@ Using the local operation counts and planning assumptions above, ten organizatio
 | Meter | Calculation | Estimated use | Monthly free allowance |
 | --- | --- | ---: | ---: |
 | Functions | (100 × 6.25) + (15,000 × 0.25) GB-seconds | 4,375 GB-seconds | 200,000 GB-seconds |
-| Storage reads | (100 × 38) + (15,000 × 1) KB | 18.8 MB | 100 MB |
+| Storage reads | (100 × 40) + (15,000 × 1) KB | 19.0 MB | 100 MB |
 | Storage writes | 100 × 6 KB | 0.6 MB | 100 MB |
 | Log writes | (100 × 5) + (15,000 × 1) KB | 15.5 MB | 1,000 MB |
 

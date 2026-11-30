@@ -28,15 +28,17 @@ On November 30, 2026, a site admin used this link on a fresh Jira and Confluence
 2. On the tour page, add a heading such as **Tour · 2026-11-04 · America/Chicago**. Below it, add a client heading in the form **Client name — Passed** and a paragraph such as “Our truck unloads on Tuesday at 2 pm.” On the circular, add **Dock access · America/Chicago**, then **Effective 2026-11-01** and the paragraph “The Tuesday dock is closed.”
 3. Add both published page links to the Jira issue as web links or description links and save. In Revisit, choose **Use my own data**, choose the tour page and the separate circular, then **Watch this unit**. The rejection should be under **Unchanged**.
 4. Edit the circular in Confluence. Append **Effective 2026-11-12** and “The Tuesday dock is open from noon to 4 pm.” Publish. Choose **Recheck now**. Your client should move to **Call back**. Expand the row and compare the tour quote, landlord quote, effective date and linked page revision. **Source revisions and evaluation** shows when a background check reached those revisions.
-5. Choose **Create follow-up**, read the confirmation, then **Approve and create**. Select **Open Jira follow-up** and verify its parent is your property. Approve the same decision again and compare the Jira keys. Both should open the same subtask. The subtask title is generic so readers of the Jira project do not receive the client's name or quoted tour notes.
+5. Choose **Create follow-up**, read the confirmation, then **Approve and create**. Select **Open Jira follow-up** and verify its parent is your property. Reopen the decision in Revisit. It now shows the existing Jira key and current status. You can open it directly. The subtask title is generic so readers of the Jira project do not receive the client's name or quoted tour notes.
 
 To use the supplied fictional scenario, open an untracked issue and choose **Load sample project**. Enter a space key where you can create pages. Open the newly linked sample issue. Edit its sources with ordinary Confluence controls.
 
 ## A judge's first 90 seconds after setup
 
-1. Open **View app actions → Revisit** on the sample property. Cedar Bakery can use Saturday receiving. Northline Logistics has lost its required weekday delivery window. Expand **Unchanged** to find Elm Studio's floor-area requirement.
-2. Expand Cedar. Open the landlord evidence, change Saturday opening from 8 am to 10 am in Confluence and publish. Return to Jira and choose **Recheck now**. Cedar's 9 am truck no longer fits. Northline still needs a call.
-3. Expand Northline, compare the two quotes, then choose **Create follow-up → Approve and create → Open Jira follow-up**. Verify the Jira parent is the sample property.
+1. **Start with the call list.** Open **View app actions → Revisit** on the sample property. Cedar Bakery can receive its Saturday flour delivery. Northline Logistics loses its weekday 7 pm slot. Elm Studio still needs twice the floor area and stays under **Unchanged**.
+2. **Change one fact.** Expand Cedar, open the circular from the landlord quote, move Saturday opening from 8 am to 10 am and publish. Return to Jira and choose **Recheck now**. Cedar's 9 am truck no longer fits. Northline remains at risk. **Source revisions and evaluation** identifies the versions read.
+3. **Act on the remaining risk.** Expand Northline. Read the tour sentence and the landlord's 6 pm cutoff. Open **Terms on the tour date** for the earlier window. Choose **Create follow-up → Approve and create → Open Jira follow-up**. In Jira, the parent is the property. On returning to the evidence, the same child key and its live Jira status are available without another approval.
+
+For an independent test, use the original-property walkthrough above and choose a new name and delivery time. When linked pages have identical titles, open them from the source chooser and compare their page IDs before enrolling the unit. All edits and approvals in this walkthrough are real.
 
 ## Use a Jira text attachment for tour decisions
 
