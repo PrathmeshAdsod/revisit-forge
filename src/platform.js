@@ -1,6 +1,7 @@
 import { UserError } from './domain/errors.js';
 import { asUser, asApp as appIdentity, route } from '@forge/api';
 import { id, blocksFromAdf, linkedPages } from './domain/documents.js';
+import { blocksFromText, isAttachment, maxTextBytes, supportedFile } from './domain/attachment.js';
 
 export class SourceError extends UserError {
   constructor(message, status) {
@@ -39,7 +40,7 @@ export function platform(asApp = false) {
   const siteInfo = () => (serverInfo ??= jira(route`/rest/api/3/serverInfo`));
   async function getIssue(issueId) {
     return jira(
-      route`/rest/api/3/issue/${id(issueId)}?fields=summary,description,updated,project,issuetype,subtasks`,
+      route`/rest/api/3/issue/${id(issueId)}?fields=summary,description,updated,project,issuetype,subtasks,attachment`,
     );
   }
   async function links(issue) {
@@ -47,12 +48,45 @@ export function platform(asApp = false) {
       siteInfo(),
       jira(route`/rest/api/3/issue/${id(issue.id)}/remotelink`),
     ]);
-    return {
-      origin: new URL(info.baseUrl).origin,
-      ...linkedPages(new URL(info.baseUrl).origin, issue, remote),
+    const origin = new URL(info.baseUrl).origin;
+    const links = linkedPages(origin, issue, remote);
+    const files = (issue.fields.attachment ?? []).filter(supportedFile);
+    return { origin, ...links, pages: links.pages.concat(files.map((file) => 'file-' + id(file.id))) };
+  }
+  async function textAttachment(ref, origin, metaOnly) {
+    const fileId = id(ref.slice(5));
+    const file = await jira(route`/rest/api/3/attachment/${fileId}`);
+    if (String(file.id) !== fileId || !supportedFile(file))
+      throw new UserError('Choose a UTF-8 .txt tour note of 32 KiB or less on this property.');
+    const source = {
+      id: ref,
+      title: file.filename,
+      version: 1,
+      modified: file.created,
+      url: origin + '/rest/api/3/attachment/content/' + fileId,
     };
+    if (metaOnly) return source;
+    const deadline = AbortSignal.timeout(8000);
+    try {
+      // Jira uploads are immutable. Size was checked against Jira's own metadata above.
+      const response = await client.requestJira(
+        route`/rest/api/3/attachment/content/${fileId}?redirect=false`,
+        { redirect: 'manual', signal: deadline },
+      );
+      if (!response.ok) await json(response);
+      if (Number(response.headers.get('content-length')) > maxTextBytes)
+        throw new UserError('The attachment exceeds the 32 KiB limit.');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength !== file.size)
+        throw new UserError('The complete text attachment could not be read.');
+      return { ...source, blocks: blocksFromText(bytes) };
+    } catch (error) {
+      if (deadline.aborted) throw new UserError('Jira took too long to return the attachment. Recheck now.');
+      throw error;
+    }
   }
   async function page(pageId, origin, { version, meta = false } = {}) {
+    if (isAttachment(pageId)) return textAttachment(pageId, origin, meta);
     id(pageId);
     const params = new URLSearchParams();
     if (!meta) params.set('body-format', 'atlas_doc_format');

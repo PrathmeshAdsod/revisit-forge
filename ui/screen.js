@@ -1,5 +1,11 @@
 const actions = ['Call back', 'At risk', 'Needs review', 'Unchanged'];
 const styles = ['call', 'risk', 'review', 'unchanged'];
+function sourceLabel(source) {
+  const revision = source.id.startsWith('file-')
+    ? 'Jira attachment ' + source.id.slice(5)
+    : 'v' + source.version;
+  return source.title + ' · ' + revision;
+}
 function el(tag, value, cls) {
   const node = document.createElement(tag);
   if (value !== undefined) node.textContent = value;
@@ -47,7 +53,24 @@ export function mount(root, call, open) {
     reset('Evidence unavailable');
     const p = el('p', err?.message ?? 'Check access and try again.', 'notice');
     p.setAttribute('role', 'alert');
-    root.append(p, button('Recheck now', refresh));
+    root.append(p, button('Recheck now', refresh), changeSources());
+  }
+  function changeSources() {
+    const controls = el('div');
+    controls.append(button('Change sources', () => {
+      const confirm = button('Stop watching this unit', () =>
+        run('Removing source associations.', async (valid) => {
+          await call('stop', {});
+          if (valid()) await refresh();
+        }),
+      );
+      controls.replaceChildren(
+        el('p', 'Stop watching to choose a different source. Existing Jira follow-ups stay on this property.'),
+        confirm, button('Cancel', refresh),
+      );
+      confirm.focus();
+    }));
+    return controls;
   }
   async function run(label, work) {
     const sequence = ++request;
@@ -96,7 +119,7 @@ export function mount(root, call, open) {
     d.append(
       el(
         'p',
-        'Supported evidence is published Confluence page text, headings and simple lists. Missing dates, unsupported wording and partial requirements need review.',
+        'For a Jira .txt tour note, use UTF-8, a dated visit and time zone, then a client decision and its reason on separate lines. Only files up to 32 KiB are supported. A scanned PDF needs manual review.',
       ),
     );
     return d;
@@ -125,21 +148,22 @@ export function mount(root, call, open) {
       root.append(
         el(
           'p',
-          'In Jira, add each published Confluence page as a web link, or paste its canonical page link into the issue description. Refresh the list after saving.',
+          'Link the published Confluence circular and tour pages on this Jira issue. You can also attach one UTF-8 .txt tour note (32 KiB or less). Refresh after saving.',
           'lede',
         ),
       );
       const area = el('section', undefined, 'box');
-      if (candidates.length < 2)
+      const circulars = candidates.filter((p) => !p.attachment);
+      if (candidates.length < 2 || !circulars.length)
         area.append(
           el(
             'p',
-            'Link at least two accessible pages, one for tour decisions and one for landlord terms.',
+            'Link a Confluence circular and a separate tour page or text attachment.',
           ),
         );
       else {
         const field = el('fieldset');
-        field.append(el('legend', 'Tour decision pages'));
+        field.append(el('legend', 'Tour decisions'));
         for (const p of candidates) {
           const label = el('label', undefined, 'check'),
             input = el('input');
@@ -153,7 +177,7 @@ export function mount(root, call, open) {
           select = el('select');
         select.name = 'landlordCircular';
         select.append(new Option('Choose a page', ''));
-        for (const p of candidates) select.append(new Option(p.title, p.id));
+        for (const p of circulars) select.append(new Option(p.title, p.id));
         label.append(select);
         area.append(field, label);
         const msg = el('p', undefined, 'meta');
@@ -257,7 +281,7 @@ export function mount(root, call, open) {
     const section = el('section', undefined, 'passage');
     section.append(el('h3', label));
     lines.forEach((line) => section.append(el('blockquote', line)));
-    section.append(link(source.title + ' · v' + source.version, source.url), el('p', date, 'meta'));
+    section.append(link(sourceLabel(source), source.url), el('p', date, 'meta'));
     return section;
   }
   function rowView(row, data) {
@@ -424,30 +448,13 @@ export function mount(root, call, open) {
     for (const p of data.revisions) {
       const item = el('p');
       item.append(
-        link(p.title + ' · v' + p.version, p.url),
+        link(sourceLabel(p), p.url),
         document.createTextNode(' · Modified ' + new Date(p.modified).toLocaleString()),
       );
       sources.append(item);
     }
     sources.append(el('p', 'Circular at enrollment · v' + data.baselineVersion, 'meta'), guide());
-    sources.append(
-      button('Change sources', () => {
-        const confirm = button('Stop watching this unit', () =>
-          run('Removing source associations.', async (valid) => {
-            await call('stop', {});
-            if (valid()) await refresh();
-          }),
-        );
-        sources.append(
-          el(
-            'p',
-            'Remove this unit’s source selection before linking different pages. Existing Jira follow-ups stay on the property.',
-          ),
-          confirm,
-        );
-        confirm.focus();
-      }),
-    );
+    sources.append(changeSources());
     root.append(sources);
   }
   const regain = () => {

@@ -2,11 +2,12 @@ import { UserError } from './domain/errors.js';
 import { randomUUID } from 'node:crypto';
 import { fingerprint, evaluate } from './domain/evaluate.js';
 import { id } from './domain/documents.js';
+import { isAttachment, tourRef } from './domain/attachment.js';
 
 const unavailable =
   'A required source is no longer linked or accessible. Check the links and permissions in Jira and Confluence.';
 export const configKey = (issueId) => 'property:' + id(issueId);
-const reverseKey = (pageId) => 'source:' + id(pageId);
+const reverseKey = (pageId) => 'source:' + tourRef(pageId);
 const options = { keyPolicy: 'FAIL_IF_EXISTS' };
 export async function claim(store, key, value) {
   try {
@@ -21,12 +22,13 @@ export async function discover(api, issueId) {
   const issue = await api.getIssue(issueId);
   await api.mayEdit(issueId);
   const links = await api.links(issue);
+  if (links.pages.length > 12) throw new UserError('Use a property with at most 12 candidate pages and text files.');
   const candidates = [];
   for (const pageId of links.pages) {
     // A missing page should not disclose its metadata or prevent choosing visible pages.
     try {
       const p = await api.page(pageId, links.origin, { meta: true });
-      candidates.push({ id: p.id, title: p.title });
+      candidates.push({ id: p.id, title: p.title, ...(isAttachment(p.id) && { attachment: true }) });
     } catch (err) {
       if (![403, 404, 410].includes(err.status)) throw err;
     }
@@ -37,7 +39,9 @@ export async function enroll(api, store, issueId, notes, circular) {
   id(circular);
   if (!Array.isArray(notes) || notes.length < 1 || notes.length > 4)
     throw new UserError('Choose one to four tour pages.');
-  const pageIds = [...notes.map(id), circular];
+  const pageIds = [...notes.map(tourRef), circular];
+  if (notes.filter(isAttachment).length > 1)
+    throw new UserError('Choose at most one attached text tour note per property.');
   if (new Set(pageIds).size !== pageIds.length)
     throw new UserError('Choose different pages for the notes and circular.');
   const issue = await api.getIssue(issueId);
@@ -95,8 +99,10 @@ async function sources(api, issue, cfg, meta = false) {
   // before relying on a retained Confluence backlink for those records.
   if (cfg.descriptionPages === undefined) {
     if (ids.some((p) => mirrorOnlyPages.includes(p))) throw new UserError(unavailable);
-  } else if (cfg.descriptionPages.some((p) => !descriptionPages.includes(p)) ||
-             cfg.webPages.some((p) => !webPages.includes(p))) {
+  } else if (
+    cfg.descriptionPages.some((p) => !descriptionPages.includes(p)) ||
+    cfg.webPages.some((p) => !webPages.includes(p))
+  ) {
     throw new UserError(unavailable);
   }
   const all = [];
@@ -238,9 +244,15 @@ export async function processEvent(api, store, event) {
     if (await store.get(configKey(issueId))) await report(api, store, issueId, { record: true });
     return;
   }
-  const pageId = String(event.content?.id ?? '');
+  const deletion = event.eventType === 'avi:jira:deleted:attachment';
+  const pageId = String((deletion ? event.attachment?.id : event.content?.id) ?? '');
   if (!/^\d+$/.test(pageId)) return;
-  const ref = await store.get(reverseKey(pageId));
+  const ref = await store.get(reverseKey(deletion ? 'file-' + pageId : pageId));
   if (!ref) return;
-  await report(api, store, ref.issueId, { record: true });
+  try {
+    await report(api, store, ref.issueId, { record: true });
+  } catch (error) {
+    // A deleted attachment has no readable revision to acknowledge.
+    if (!deletion || !(error instanceof UserError)) throw error;
+  }
 }

@@ -25,6 +25,10 @@ modules:
         - avi:jira:updated:issue
       filter:
         expression: "event.changelog.items.some(item => item.fieldId == 'description')"
+    - key: removed-tour-attachments
+      function: source-event
+      events:
+        - avi:jira:deleted:attachment
 resources:
   - key: workspace
     path: dist
