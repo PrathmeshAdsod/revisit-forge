@@ -15,10 +15,10 @@ Revisit is a Forge issue panel for industrial tenant brokers who already keep pr
 
 ## Try it on your own property
 
-Production distribution is pending. Once a site admin installs Revisit in Jira and connects Confluence, the following walkthrough starts with an ordinary Jira work item. Each user signs in to their own Atlassian account.
+The [admin guide](docs/install.md) contains the production installation link. On an empty installation, a new property's Confluence amendment reopened a recorded rejection and the broker created a Jira subtask from its evidence. Each user signs in to their own Atlassian account. [Installed release checks](docs/verification.md)
 
 1. Create or open a Jira property issue. Publish a tour page and a landlord circular dedicated to this unit. Paste their canonical Confluence links into the issue description using Jira’s link control, or add them as web links. Save the issue.
-2. Under the issue’s **Apps** controls, open **Revisit → Use my own data**. Select one to four tour pages and one circular. Choose **Watch this unit**. The first circular revision becomes a reference for the original terms.
+2. Choose **View app actions → Revisit → Use my own data**. Select one to four tour pages and one circular. Choose **Watch this unit**. The first circular revision becomes a reference for the original terms.
 3. Edit and publish the circular in Confluence. Choose **Recheck now**. Expand a client to see the exact passages, business dates and source revisions. **Source revisions and evaluation** also shows the edit timestamps and whether a background check has processed this revision.
 4. Choose **Create follow-up → Approve and create → Open Jira follow-up**. The subtask contains a generic broker review title. Jira links it to its parent in the same project. Revisit keeps client names, quotes, and note links inside its permission-checked view.
 
@@ -47,7 +47,7 @@ Watch the property, then append a dated amendment such as “Effective 2026-11-1
 - Supported comparisons cover individual days, weekdays, am/pm point deliveries, and a minimum area in usable square feet. Opening is inclusive and closing is exclusive. State the start and end of an opening window where possible. A closure for only part of the day goes to review. An earlier recorded shortlist can establish suitability for a closing-time-only change.
 - Use a dated starting schedule and dated amendments. If you replace the entire circular, include the currently applicable terms for each relevant requirement. A missing condition goes to review. One effective date per heading avoids uncertainty. Future terms wait for their local effective date.
 - Each client needs a distinct decision heading or named decision sentence. An explicit status with no reason goes to **Needs review**. Removing the decision entirely withdraws it. Duplicate client names on a property, conflicting conditions, unsupported units, or insufficient evidence cannot authorize a follow-up.
-- This build accepts published native pages. Attachments, scanned PDFs, tables, embedded content and general prose lease interpretation are outside verified intake. Within a supported page, simplify unsupported blocks before evaluation. The broker remains responsible for confirming the quotes.
+- Tour decisions can also come from one UTF-8 `.txt` attachment on the same Jira property. Choose a file up to 32 KiB, with at most 100 nonempty lines and 1,600 characters per line. A dated visit, client decision and reason on separate lines are sufficient. The evidence links to the original Jira attachment ID. For a replacement upload, choose the replacement file through **Change sources**. The circular is a published Confluence page. Scanned PDFs, tables and embedded content need manual review.
 - **Unchanged** stays available below actionable groups. Rows are ordered alphabetically within each group. The application never sends client messages.
 
 ### Optional fictional sample
@@ -64,7 +64,7 @@ npm run check
 forge whoami
 ```
 
-For the first release, run `forge register Revisit` once and select the owner's verified Developer Space. Commit the app ID the CLI writes into the manifest. A checkout containing that ID can proceed directly to lint and deploy. A customer installing Revisit uses the installation guide above.
+The manifest contains the registered Revisit app ID. Maintainers with contributor access can lint and deploy the existing app from this checkout. A site administrator installing it can use the installation guide above.
 
 ```sh
 forge lint
@@ -79,7 +79,7 @@ Verify the installed workflow, then deploy with `forge deploy -e production`. Un
 
 Forge hosts the panel, resolvers and installation-scoped storage. Jira and Confluence APIs check the viewer on each overview, disclosure and approval. Background events can record a revision receipt under app permissions. Current reads reconstruct every displayed excerpt. The store contains references, generation IDs, revision fingerprints, receipt times and write reservations. The issue ID and exact same-site page IDs define each unit. A conditional transaction reserves the pages together, preventing overlapping enrollment.
 
-Opening the panel or rechecking compares source revisions twice. A concurrent edit gets one retry. Receipts for earlier revision combinations cannot overwrite a newer one. Confluence page updates, moves, archiving and permission changes trigger checks. Jira description edits also trigger checks. The panel verifies native links on every read. An event receipt may arrive later. Page deletion, removal of a link or loss of access suppresses the report when it is read.
+Opening the panel or rechecking compares source revisions twice. A concurrent edit gets one retry. Receipts for earlier revision combinations cannot overwrite a newer one. Confluence page updates, moves, archiving and permission changes trigger checks. Jira description edits and attachment deletions also trigger checks. The panel verifies native links, chosen attachments and viewing permissions on every read. Removing the description link used at enrollment suppresses the report even when Jira retains an automatic Confluence backlink.
 
 Follow-up creation reserves a decision and its relevant terms before posting. An opaque operation ID travels with the Jira create request. A lost response prompts reconciliation against up to 30 recent children. A pending reservation without a confirmed child stays pending. This avoids blind duplicate creation across systems. For large properties or an unresolved pending operation, inspect Jira before reconciling manually.
 

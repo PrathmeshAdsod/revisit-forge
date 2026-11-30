@@ -1,5 +1,25 @@
 # Release verification
 
+## Production release on November 30, 2026
+
+| Check | Observed result |
+| --- | --- |
+| Build and registration | Authenticated the owner in Forge, registered Revisit in its Developer Space and committed the app ID. The final checkout passed 31 Node tests, the UI build and Forge lint. |
+| Deployment | The production installation started with version 2.0.0. The retained-link correction shipped as 2.1.0. The final source deployed as production 2.4.0 and development 2.3.0. Both the native and text-attachment properties rendered on the final production release. |
+| Personal development site | The owner enrolled RBL-1, Canal Works · Unit 7, using its two native Confluence pages. The installed development panel showed Willow Printworks under Call back after Tuesday receiving opened from 1 to 4 pm. |
+| Fresh production install | On a separate active demo site, used the [distribution link](install.md) and the standard site-admin installer. Atlassian confirmed installation in both Jira and Confluence. Forge listed the production installation as up to date. The same owner administered both sites. |
+| Empty installation with original records | Skipped sample setup. Created a Jira project and property RTR-1, Copper Quay · Bay 12, and published two new Confluence pages. The tour page (3932171) records a fictional Thursday 10:30 am delivery. The circular (3866952) records a Thursday closure. Both native links were saved on RTR-1. |
+| Installed broker workflow | After Chrome could resolve the Forge CDN, the broker enrolled RTR-1 with **Use my own data**. Sable Paper Supply was unchanged at v1. Publishing the Thursday 9 am–noon amendment at v2 moved Sable to Call back. Its 10:30 am delivery quote linked to tour v1 and its new opening linked to circular v2. Approval opened RTR-2 with parent RTR-1. Repeated approval returned RTR-2, and Jira showed one subtask. Moving and rewriting the tour passage produced its exact revised wording at tour v2. |
+| Sample A and B | The optional loader created RTR-3 and two real pages in the dedicated fictional space. Cedar was Call back, Northline At risk and Elm Unchanged. A parking-only amendment preserved the list. Moving Saturday opening to 10 am withdrew Cedar. Moving and rewriting Cedar's reason for an 11 am delivery restored it with exact tour v2 and circular v3. Removing the reason put Cedar under Needs review. No manual follow-up was approved on RTR-3. |
+| Fourth tenant, ambiguity and isolation | Added Orchard Glass after deployment. Its 10:45 am requirement cleared. Inserting conflicting Saturday windows moved it to Needs review while Northline stayed At risk. A separate, similarly named RTR-4 opened untracked and refused enrollment against RTR-1's reserved sources. |
+| Event delivery and overlapping edits | The installed panel displayed the original circular v2 modification at 15:06:39 IST and its background receipt at 15:06:42. In one overlapping run, publication began 320 ms after a manual recheck started. That report still showed the earlier ambiguous terms. The next recheck showed the published resolution, and the restored sample subsequently reported tour v4 and circular v5. The exact order of server-side reads in that overlap was unobservable. A deterministic local test forces the second version between the two reads and verifies a stale receipt cannot replace it. |
+| Privacy | Anonymous Jira and Confluence API reads for the original issue and tour both returned HTTP 404 without the fictional record. Jira retained an automatic Confluence backlink after removal from the issue description. With the correction deployed, removing the description link withheld all rows, identities, counts and actions on RTR-1. Restoring it restored the report and reopened RTR-2. A separate, signed-in restricted viewer was tested only with the local permission adapter. No second account was available. |
+| Usability and sample reset | Keyboard navigation reached the two source links, prior terms, create, approve and cancel controls. Cancel returned focus to Create follow-up. At a 960 × 750 Jira viewport, the observed panel and content both measured 494 px wide. After restoring the starting terms and decisions, repeating sample setup returned RTR-3 and preserved tour v4 and circular v5. |
+| Jira attachment intake | Uploaded a new UTF-8 tour note to RTR-4 using Jira's Add attachment action. Selected the file and a dedicated Confluence circular for Bay 12A (page 3604552). Revisit quoted Lark Ceramics' Saturday 11:30 am delivery from Jira attachment 10100 alongside the circular's Saturday 11 am–2 pm window at v1. Approved and opened real subtask RTR-5 with parent RTR-4. Repeating approval on the final release returned RTR-5. RTR-1 continued to display only its own Sable decision. |
+| Cost and site lifetime | After the live walkthroughs, the November dashboard still displayed USD 0 extra and USD 0 forecast. The displayed compute, storage and log counters were zero at its reporting precision. Updates can lag by an hour. This snapshot cannot measure per-walkthrough cost. The separate Forge demo site was active with an expiry of February 28, 2027, after the published judging period. The personal site's December 28 subscription warning is separate. |
+
+The site administrator can use the [installation guide](install.md) on their own Jira and Confluence site. Under **Developer Console → Revisit → Usage and charges**, the owner can inspect usage across installations. The modeled ten-customer example below is based on the local workflow harness.
+
 ## Evidence on November 29, 2026
 
 | Surface | Result |
@@ -9,20 +29,20 @@
 | Authenticated product APIs | The Jira issue description contained both exact page links. The project creation metadata exposed a subtask type. Confluence returned the published decision at v1, current circular at v2 and historical circular at v1. |
 | Source comparison | Ran the local evaluator on the text read from those real product responses. A fictional Tuesday 3 pm delivery changed from unchanged under the v1 closure to Call back under the v2 1–4 pm window. The API reads used the signed-in Chrome user. |
 | Local browser panel | Chrome keyboard navigation opened a decision and its evidence. Approval and cancel controls were reachable. At 390 px the evidence stacked without horizontal overflow. |
-| Forge | The CLI was unauthenticated. Registration stopped at login, and lint stopped for the missing registered app ID. Production deployment, sharing, independent install, event delivery, installed Jira embed and actual subtask creation via Revisit are pending. |
+| Forge | At this point the CLI was unauthenticated. Registration stopped at login, and lint stopped for the missing registered app ID. See the November 30 production record above. |
 | Costs | Account billing showed Jira and Confluence Standard at one user each, both with a USD 0.00 next-bill estimate for December 28. Developer Console displayed no assigned apps or existing Developer Space in the selector. A Revisit usage dashboard was unavailable. The underlying developer-program licence and its expiry were not established by those billing rows. |
 
-Both product subscription detail pages also warn that the subscriptions will deactivate without a payment method by December 28. That date precedes judging. The hosted shortcut on this site cannot be promised through February on the current evidence. The event documents a free 90-day developer site. Verify its actual expiry and the separate Forge usage allowance after login before relying on it. [Event resources](https://codegeist2026.devpost.com/resources)
+Both personal-site product subscriptions displayed a deactivation warning for December 28 without a payment method. The event documents a separate free 90-day developer site. The production test used that option. [Event resources](https://codegeist2026.devpost.com/resources)
 
 No broker pilot or time-saved study has been conducted.
 
 ## Local release check on November 30, 2026
 
-The application builds with Node 24.22.3. All 28 automated tests passed. One test mounts the production issue panel, selects the original property's pages, observes a new circular revision, opens its evidence and submits the approval twice. Both attempts open the same simulated Jira child. Revoking access then removes the client and action counts from the panel. This test uses in-memory product and storage adapters. The installed site still needs the equivalent checks against Forge and real Jira and Confluence permissions.
+The application builds with Node 24.22.3. The first release passed 28 automated tests. One mounts the production issue panel, selects the property's pages, observes a new circular revision, opens its evidence and submits the approval twice. Both attempts open the same simulated Jira child. Revoking access then removes the client and action counts from the panel. This test uses in-memory product and storage adapters. Live coverage appears in the release table above.
 
 A regression test reproduced a false callback when a landlord described a closure between two times. Partial-day closures now go to review, and an explicitly open “between noon and 5 pm” window retains the exact source quote. The decision summary also identifies the blocker that remains when only one requirement of a rejected unit clears.
 
-The site-admin quick start and an original-data acceptance walkthrough are in the [installation guide](install.md). The current manifest still needs a registered Forge app ID. The CLI stopped at this prerequisite during lint. Deployment, a real Jira follow-up through the panel, a production installation URL and an independent installation remain unverified.
+The site-admin quick start and an original-data acceptance walkthrough are in the [installation guide](install.md).
 
 ## November 30 local walkthrough and cost estimate
 
@@ -41,7 +61,7 @@ At the configured 256 MB, five invocations averaging five billed seconds apiece 
 
 Distribute the installation URL to the judges through their testing instructions. Keep it out of the public video and promotional copy. An external site administrator who obtains the URL can install. Disabling sharing blocks new installs and generally leaves existing installations active. Atlassian emails eligible contributors as each resource reaches 50%, 75%, 90% and 100% of its allowance. Those alerts require a Developer Space and completed consent and do not stop billing. [Distribution controls](https://developer.atlassian.com/platform/forge/distribute-your-apps/) · [Usage alerts](https://developer.atlassian.com/platform/forge/usage-alerts/)
 
-Local DOM interaction checks verified keyboard focus on the source-selection and sample screens, separate validation for tour pages and circulars, evidence-ready announcements, and interruption of sample setup when the tab is hidden. The installed Jira iframe and assistive technology checks still need a live installation.
+Local DOM interaction checks verified keyboard focus on the source-selection and sample screens, separate validation for tour pages and circulars, evidence-ready announcements, and interruption of sample setup when the tab is hidden. A live screen-reader session has not been performed.
 
 ### Monthly capacity for judging
 
@@ -77,9 +97,9 @@ Estimated incremental Forge charge for the modeled activity is **USD 0**. Setup,
 
 The app owner can pause interactive and background work across all installations in a Forge environment. Set `forge variables set -e production REVISIT_PAUSED 1` and redeploy that environment. The paused entry points return before Jira, Confluence or KVS reads and writes. Platform invocations can still consume compute. To resume, unset the variable and redeploy. The pause is an operator control and cannot enforce a currency ceiling. During judging, check usage after the first live run and before expanding distribution. If actual consumption approaches the 50% planning reserve, use the pause and close new sharing while investigating. [Forge environment variables](https://developer.atlassian.com/platform/forge/cli-reference/variables-set/)
 
-## Installed acceptance
+## Repeating the installed acceptance checks
 
-Run this matrix with actual identities after registration. Capture the issue key, each source link and revision, and the resulting subtask for each run. Keep redacted review notes outside the private source tree if they contain account information.
+Capture the issue key, each source link and revision, and the resulting subtask for each run. Keep review notes containing personal account information outside the source tree. Codegeist requires a working installation link and instructions. A second tester identity is an additional privacy check and can be omitted from the judge setup. [Official rules](https://codegeist2026.devpost.com/rules)
 
 1. **Fresh, empty install.** A second site administrator uses the production install link. Skip sample setup. A judge chooses new client and unit names and supported terms, authors both native pages, links them to a new property and opts in. Reword and move a passage in Confluence, publish an effective landlord amendment, reopen evidence, then approve and open the real subtask.
 2. **A, changing decisions.** Load the fictional example. Verify Cedar under Call back, Northline under At risk and Elm under Unchanged. Append a parking-only amendment without altering the dock terms. Recheck. Verify the action list and number of tasks remain unchanged.
