@@ -219,6 +219,15 @@ label.check {
   font-weight: 400;
   padding: 3px 0;
 }
+.candidate {
+  display: flex;
+  align-items: baseline;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+}
+.candidate a {
+  font-size: 13px;
+}
 input:not([type='checkbox']),
 select {
   display: block;

@@ -198,7 +198,7 @@ function landlord(page) {
   return facts;
 }
 const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
-function factAt(facts, key, date) {
+function factAt(facts, key, date, conflicts) {
   const matches = facts.filter(
     (f) =>
       f.key === key ||
@@ -216,12 +216,13 @@ function factAt(facts, key, date) {
     (key === 'weekday' && first.key !== 'weekday')
   )
     return null;
-  if (
-    active.some(
-      (f) => f.date === first.date && JSON.stringify(f.value) !== JSON.stringify(first.value),
-    )
-  )
+  const other = active.find(
+    (f) => f.date === first.date && JSON.stringify(f.value) !== JSON.stringify(first.value),
+  );
+  if (other) {
+    if (conflicts && other.value !== null) conflicts.push(first, other);
     return null;
+  }
   return first;
 }
 function fit(req, fact) {
@@ -293,8 +294,13 @@ export function evaluate({ notes, circular, baseline = circular, now = new Date(
     throw new UserError(
       'Use up to 24 decisions per unit and eight recorded requirements per decision.',
     );
+  const occurrences = new Map();
   const rows = all.map((d) => {
-    const key = fingerprint([d.source.id, d.client.toLowerCase(), d.status]);
+    const identity = fingerprint([d.source.id, d.client.toLowerCase(), d.status]);
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+    // Conflicting entries stay in review. Each disclosure must open its own passage.
+    const key = occurrence === 0 ? identity : fingerprint([identity, occurrence]);
     const row = {
       key,
       client: d.client,
@@ -323,13 +329,14 @@ export function evaluate({ notes, circular, baseline = circular, now = new Date(
         ...row,
         summary: 'More than one decision names this client. Confirm the current decision.',
       };
+    const conflicts = [];
     const results = d.requirements.map((req) => {
       const enrolledTerm = factAt(earlier, req.key, d.date);
       const tourTerm = factAt(latest, req.key, d.date);
       // A later effective amendment can already apply to a tour recorded after enrollment.
       const before =
         tourTerm && (!enrolledTerm || tourTerm.date > enrolledTerm.date) ? tourTerm : enrolledTerm;
-      const after = factAt(latest, req.key, today);
+      const after = factAt(latest, req.key, today, conflicts);
       let was = fit(req, before),
         is = fit(req, after);
       // A recorded shortlist confirms the delivery was possible before a closing-only change.
@@ -346,6 +353,13 @@ export function evaluate({ notes, circular, baseline = circular, now = new Date(
       return { req, before, after, was, is };
     });
     row.evidence = results.map((r) => ({ before: r.before, after: r.after }));
+    if (conflicts.length) {
+      return {
+        ...row,
+        summary: 'The circular gives conflicting terms for the same effective date. Confirm which applies.',
+        conflictingTerms: [...new Set(conflicts)],
+      };
+    }
     if (results.some((r) => r.is === null || r.was === null))
       return { ...row, summary: 'The dated terms do not establish every required condition.' };
     const passed = d.status === 'Passed',

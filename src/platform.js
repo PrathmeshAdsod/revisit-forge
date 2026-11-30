@@ -217,8 +217,20 @@ export function platform(asApp = false) {
     },
     async openIssue(issueId) {
       const issue = await getIssue(issueId);
-      const info = await jira(route`/rest/api/3/serverInfo`);
+      const info = await siteInfo();
       return new URL('/browse/' + encodeURIComponent(issue.key), info.baseUrl).href;
+    },
+    async followUp(childId, parentId) {
+      const response = await client.requestJira(route`/rest/api/3/issue/${id(childId)}?fields=parent,status`);
+      if ([401, 403, 404, 410].includes(response.status)) return null;
+      const issue = await json(response);
+      if (issue.id !== id(childId) || issue.fields?.parent?.id !== id(parentId)) return null;
+      const info = await siteInfo();
+      return {
+        key: issue.key,
+        status: issue.fields.status?.name,
+        url: new URL('/browse/' + encodeURIComponent(issue.key), info.baseUrl).href,
+      };
     },
   };
 }

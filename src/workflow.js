@@ -28,7 +28,7 @@ export async function discover(api, issueId) {
     // A missing page should not disclose its metadata or prevent choosing visible pages.
     try {
       const p = await api.page(pageId, links.origin, { meta: true });
-      candidates.push({ id: p.id, title: p.title, ...(isAttachment(p.id) && { attachment: true }) });
+      candidates.push({ id: p.id, title: p.title, url: p.url, ...(isAttachment(p.id) && { attachment: true }) });
     } catch (err) {
       if (![403, 404, 410].includes(err.status)) throw err;
     }
@@ -91,7 +91,20 @@ export async function stopWatching(api, store, issueId) {
     cfg.generation,
   );
 }
-async function sources(api, issue, cfg, meta = false) {
+// Kept only inside a single resolver invocation. A fresh native access and version
+// check is required even when reusing a previously parsed body for that viewer.
+async function readRevision(api, ref, origin, version, bodies) {
+  const key = ref + ':' + (version ?? 'current');
+  const previous = bodies.get(key);
+  if (previous) {
+    const current = await api.page(ref, origin, { version, meta: true });
+    if (current.version === previous.version) return { ...current, blocks: previous.blocks };
+  }
+  const current = await api.page(ref, origin, { version });
+  bodies.set(key, { version: current.version, blocks: current.blocks });
+  return current;
+}
+async function sources(api, issue, cfg, bodies) {
   const { origin, pages, descriptionPages, webPages, mirrorOnlyPages } = await api.links(issue);
   const ids = [...cfg.notes, cfg.circular];
   if (ids.some((p) => !pages.includes(p))) throw new UserError(unavailable);
@@ -108,7 +121,9 @@ async function sources(api, issue, cfg, meta = false) {
   const all = [];
   for (let index = 0; index < ids.length; index += 2) {
     const pair = ids.slice(index, index + 2);
-    all.push(...(await Promise.all(pair.map((p) => api.page(p, origin, { meta })))));
+    all.push(...(await Promise.all(pair.map((p) => bodies
+      ? readRevision(api, p, origin, undefined, bodies)
+      : api.page(p, origin, { meta: true })))));
   }
   return {
     issue,
@@ -117,19 +132,19 @@ async function sources(api, issue, cfg, meta = false) {
     signature: fingerprint([issue.id, cfg, all.map((p) => [p.id, p.version])]),
   };
 }
-export async function report(api, store, issueId, { record = false, now = new Date() } = {}) {
+export async function report(api, store, issueId, { record = false, now = new Date(), bodies = new Map() } = {}) {
   const issue = await api.getIssue(issueId);
   const cfg = await store.get(configKey(issueId));
   if (!cfg) return { mode: 'empty', issue: { key: issue.key, summary: issue.fields.summary } };
   for (let attempt = 0; attempt < 2; attempt++) {
-    const snapshot = await sources(api, attempt === 0 ? issue : await api.getIssue(issueId), cfg);
+    const snapshot = await sources(api, attempt === 0 ? issue : await api.getIssue(issueId), cfg, bodies);
     const circular = snapshot.all.at(-1);
     const baseline =
       cfg.baselineVersion === circular.version
         ? circular
-        : await api.page(cfg.circular, snapshot.origin, { version: cfg.baselineVersion });
+        : await readRevision(api, cfg.circular, snapshot.origin, cfg.baselineVersion, bodies);
     const rows = evaluate({ notes: snapshot.all.slice(0, -1), circular, baseline, now });
-    const verify = await sources(api, await api.getIssue(issueId), cfg, true);
+    const verify = await sources(api, await api.getIssue(issueId), cfg);
     const active = await store.get(configKey(issueId));
     if (fingerprint(active ?? null) !== fingerprint(cfg))
       throw new UserError('Source selection changed. Reopen Revisit.');
@@ -183,27 +198,42 @@ export async function evidence(api, store, issueId, { rowKey, signature }) {
     throw new UserError('Sources changed. Recheck now to see the latest decision.');
   const row = result.rows?.find((r) => r.key === rowKey);
   if (!row) throw new UserError('The requested decision is unavailable.');
+  if (['Call back', 'At risk'].includes(row.group)) {
+    const saved = await store.get(followKey(issueId, row));
+    if (saved?.id) {
+      const followUp = await api.followUp(saved.id, issueId);
+      if (followUp) return { ...row, followUp };
+    }
+  }
   return row;
 }
+function followKey(issueId, row) {
+  return 'follow:' + id(issueId) + ':' + fingerprint([issueId, row.actionKey]);
+}
 export async function follow(api, store, issueId, { rowKey, signature }) {
-  const current = await report(api, store, issueId);
+  const bodies = new Map();
+  const current = await report(api, store, issueId, { bodies });
   const row = current.rows?.find((r) => r.key === rowKey);
   if (current.signature !== signature || !row || !['Call back', 'At risk'].includes(row.group))
     throw new UserError('The decision changed. Recheck and approve the current evidence.');
-  const marker = fingerprint([issueId, row.actionKey]);
-  const key = 'follow:' + id(issueId) + ':' + marker;
+  const key = followKey(issueId, row);
+  async function openChild(childId) {
+    const task = await api.followUp(childId, issueId);
+    if (!task) throw new UserError('The work item could not be opened for this property. Check Jira access and retry.');
+    return { url: task.url };
+  }
   const parent = await api.getIssue(issueId);
   // Existing work items remain openable if the project's create permissions later change.
   const operation = randomUUID();
   if (!(await claim(store, key, { state: 'pending', operation }))) {
     const prior = await store.get(key);
-    if (prior?.id) return { url: await api.openIssue(prior.id) };
+    if (prior?.id) return openChild(prior.id);
     // Unknown POST outcome. Inspect existing children, never repeat the creation blindly.
     for (const child of (parent.fields.subtasks ?? []).slice(-30)) {
       if (prior?.operation && (await api.markerFor(child.id)) === prior.operation) {
-        const url = await api.openIssue(child.id);
+        const task = await openChild(child.id);
         await store.set(key, { id: child.id });
-        return { url };
+        return task;
       }
     }
     throw new UserError(
@@ -213,7 +243,7 @@ export async function follow(api, store, issueId, { rowKey, signature }) {
   let submitted = false;
   let created = false;
   try {
-    const fresh = await report(api, store, issueId);
+    const fresh = await report(api, store, issueId, { bodies });
     if (
       fresh.signature !== signature ||
       fresh.rows?.find((r) => r.key === rowKey)?.actionKey !== row.actionKey
@@ -232,7 +262,7 @@ export async function follow(api, store, issueId, { rowKey, signature }) {
     );
     created = true;
     await store.set(key, { id: id(task.id) });
-    return { url: await api.openIssue(task.id) };
+    return await openChild(task.id);
   } catch (err) {
     if (!submitted || (!created && err.definitelyRejected)) await store.delete(key);
     throw err;

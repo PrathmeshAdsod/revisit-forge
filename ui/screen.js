@@ -170,14 +170,17 @@ export function mount(root, call, open) {
           input.type = 'checkbox';
           input.name = 'tourPage';
           input.value = p.id;
+          const ref = p.attachment ? 'Attachment ' + p.id.slice(5) : 'Page ' + p.id;
           label.append(input, document.createTextNode(' ' + p.title));
-          field.append(label);
+          const candidate = el('div', undefined, 'candidate');
+          candidate.append(label, link('Open ' + ref.toLowerCase(), p.url));
+          field.append(candidate);
         }
         const label = el('label', 'Landlord circular'),
           select = el('select');
         select.name = 'landlordCircular';
         select.append(new Option('Choose a page', ''));
-        for (const p of circulars) select.append(new Option(p.title, p.id));
+        for (const p of circulars) select.append(new Option(p.title + ' · Page ' + p.id, p.id));
         label.append(select);
         area.append(field, label);
         const msg = el('p', undefined, 'meta');
@@ -353,6 +356,12 @@ export function mount(root, call, open) {
         evidence.append(history);
       }
     }
+    for (const fact of row.conflictingTerms ?? []) {
+      if (seen.has(fact.quote)) continue;
+      seen.add(fact.quote);
+      evidence.append(quote('Conflicting landlord terms', fact.source, [fact.quote],
+        'Effective ' + fact.date + ' · ' + row.zone));
+    }
     if (!seen.size) {
       const current = data.revisions.at(-1);
       evidence.append(
@@ -363,6 +372,12 @@ export function mount(root, call, open) {
     d.append(cols);
     if (['Call back', 'At risk'].includes(row.group)) {
       const action = el('div', undefined, 'toolbar');
+      if (row.followUp) {
+        action.append(link('Open Jira follow-up', row.followUp.url),
+          el('span', [row.followUp.key, row.followUp.status].filter(Boolean).join(' · '), 'meta'));
+        d.append(action);
+        return d;
+      }
       action.append(
         button(
           'Create follow-up',

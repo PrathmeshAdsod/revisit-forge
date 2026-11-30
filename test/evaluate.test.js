@@ -94,7 +94,14 @@ test('All blockers must clear and unsupported conditions require review', () => 
 });
 test('Conflicting schedules, effective dates, unspecified timezone and future changes are handled explicitly', () => {
   const ambiguous = [...circular, ['p', 'The Saturday dock is closed.']];
-  assert.equal(groups(results(notes, ambiguous))['Cedar Bakery'], 'Needs review');
+  const rows = results(notes, ambiguous);
+  const cedar = rows.find(row => row.client === 'Cedar Bakery');
+  assert.equal(cedar.group, 'Needs review');
+  assert.match(cedar.summary, /conflicting terms/);
+  assert.equal(cedar.conflictingTerms.length, 2);
+  assert.ok(cedar.conflictingTerms.every(f => f.date === '2026-11-12' && f.source.id && f.source.version));
+  assert.equal(cedar.conflictingTerms[1].quote, 'The Saturday dock is closed.');
+  assert.equal(rows.find(row => row.client === 'Northline Logistics').conflictingTerms, undefined);
   const conflict = circular.map(([tag, t]) => [
     tag,
     t.replace('Revised dock access effective 2026-11-12', 'Effective 2026-11-10 or 2026-11-12'),

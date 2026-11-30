@@ -122,7 +122,10 @@ function environment() {
       const i = String(100 + writes);
       issue(i, fields.summary);
       markers.set(i, marker);
-      if (fields.parent) issues.get(fields.parent.id).fields.subtasks.push({ id: i });
+      if (fields.parent) {
+        issues.get(i).fields.parent = { id: fields.parent.id };
+        issues.get(fields.parent.id).fields.subtasks.push({ id: i });
+      }
       return { id: i };
     },
     async markerFor(i) {
@@ -131,6 +134,10 @@ function environment() {
     async openIssue(i) {
       await this.getIssue(i);
       return origin + '/browse/' + i;
+    },
+    async followUp(i, parentId) {
+      if (denied.has(i) || issues.get(i)?.fields.parent?.id !== parentId) return null;
+      return { key: issues.get(i).key, status: 'To Do', url: await this.openIssue(i) };
     },
     async space() {
       return '81';
@@ -224,8 +231,8 @@ test('Broker uses the panel with original records, checks a published edit and a
   await click('Open Jira follow-up');
   await click('Recheck now');
   await openDecision();
-  await click('Create follow-up');
-  await click('Approve and create');
+  assert.doesNotMatch(root.textContent, /Create follow-up/);
+  assert.match(root.textContent, /LAB-101 · To Do/);
   await click('Open Jira follow-up');
   assert.equal(f.writes(), 1);
   assert.equal(visited.length, 2);
@@ -398,6 +405,89 @@ test('Only editors can enroll or stop watching; changing sources releases their 
   await stopWatching(f.api, f.store, '1');
   assert.equal((await report(f.api, f.store, '1')).mode, 'empty');
   assert.equal(await f.store.get('source:10'), undefined);
+});
+test('Each ambiguous client entry discloses its own recorded words', async () => {
+  const f = environment();
+  await watched(f);
+  f.publish('10', [...f.tour, heading('Plover Bindery — Passed'), paragraph('Our truck arrives Friday at 1 pm.')]);
+  const view = await overview(f.api, f.store, '1');
+  const quotes = [];
+  for (const row of view.rows) {
+    assert.equal(row.group, 'Needs review');
+    const detail = await evidence(f.api, f.store, '1', { rowKey: row.key, signature: view.signature });
+    quotes.push(...detail.quotes);
+    assert.equal(detail.followUp, undefined);
+  }
+  assert.deepEqual(quotes.sort(), ['Our delivery truck arrives Friday at 2 pm.', 'Our truck arrives Friday at 1 pm.']);
+});
+test('Discovery distinguishes identically titled pages using their actual source identities and links', async () => {
+  const f = environment();
+  for (const ref of ['10', '20']) f.source.get(ref)[0].title = 'Unit records';
+  const { candidates } = await discover(f.api, '1');
+  assert.deepEqual(candidates.map(p => [p.title, p.id, p.url]), [
+    ['Unit records', '10', 'https://test.invalid/wiki/10'],
+    ['Unit records', '20', 'https://test.invalid/wiki/20'],
+  ]);
+});
+test('An already approved action displays the current visible child only while it belongs to the property', async () => {
+  const f = environment(), view = await watched(f);
+  const args = { rowKey: view.rows[0].key, signature: view.signature };
+  await follow(f.api, f.store, '1', args);
+  assert.equal((await evidence(f.api, f.store, '1', args)).followUp.key, 'LAB-101');
+  f.denied.add('101');
+  assert.equal((await evidence(f.api, f.store, '1', args)).followUp, undefined);
+  await assert.rejects(follow(f.api, f.store, '1', args), /could not be opened/);
+  f.denied.clear();
+  f.issues.get('101').fields.parent.id = '2';
+  assert.equal((await evidence(f.api, f.store, '1', args)).followUp, undefined);
+  await assert.rejects(follow(f.api, f.store, '1', args), /could not be opened/);
+  assert.equal(f.writes(), 1);
+});
+test('Approval reads each unchanged body once and checks access to each revision again before posting', async () => {
+  const f = environment(), view = await watched(f);
+  const args = { rowKey: view.rows[0].key, signature: view.signature };
+  const page = f.api.page.bind(f.api), bodies = [], checked = [];
+  f.api.page = async (ref, origin, opts) => {
+    (opts?.meta ? checked : bodies).push([ref, opts?.version]);
+    return page(ref, origin, opts);
+  };
+  await follow(f.api, f.store, '1', args);
+  assert.deepEqual(bodies, [['10', undefined], ['20', undefined], ['20', 1]]);
+  for (const [ref, version] of bodies) assert.ok(checked.some(([r, v]) => r === ref && v === version));
+});
+test('Five-step judge walkthrough stays within the documented storage operation budget', async () => {
+  const f = environment();
+  await enroll(f.api, f.store, '1', ['10'], '20');
+  const get = f.store.get.bind(f.store), set = f.store.set.bind(f.store);
+  let reads = 0, writes = 0;
+  f.store.get = (...args) => { reads++; return get(...args); };
+  f.store.set = (...args) => { writes++; return set(...args); };
+  await overview(f.api, f.store, '1');
+  f.publish('20', [...f.base, ...f.revision]);
+  await processEvent(f.api, f.store, { eventType: 'avi:confluence:updated:page', content: { id: '20' } });
+  const view = await overview(f.api, f.store, '1');
+  const args = { rowKey: view.rows[0].key, signature: view.signature };
+  await evidence(f.api, f.store, '1', args);
+  await follow(f.api, f.store, '1', args);
+  assert.deepEqual({ reads, writes }, { reads: 20, writes: 3 });
+});
+test('An edit or historical permission loss between approval reads blocks the Jira write', async () => {
+  for (const mode of ['edit', 'history-denied']) {
+    const f = environment(), view = await watched(f);
+    const args = { rowKey: view.rows[0].key, signature: view.signature };
+    const save = f.store.set.bind(f.store), page = f.api.page.bind(f.api);
+    f.store.set = async (...params) => {
+      await save(...params);
+      if (params[1]?.state !== 'pending') return;
+      if (mode === 'edit') f.publish('10', [heading('Tour 2026-11-02 · UTC')]);
+      else f.api.page = async (ref, origin, opts) => {
+        if (opts?.version) throw Error('History unavailable.');
+        return page(ref, origin, opts);
+      };
+    };
+    await assert.rejects(follow(f.api, f.store, '1', args));
+    assert.equal(f.writes(), 0);
+  }
 });
 test('Repeated sample setup creates one issue and two pages and preserves edited source bodies', async () => {
   const f = environment();
