@@ -34,6 +34,8 @@ test('Updated dock windows produce the two opposite actions and retain a poor fi
   assert.equal(rows[0].quotes[0], 'Our flour truck arrives Saturday at 9 am.');
   assert.equal(rows[0].evidence[0].after.source.version, 7);
   assert.equal(rows[0].evidence[0].before.date, '2026-11-01');
+  assert.match(rows[0].summary, /changed from closed to open 8 am to 12 pm/);
+  assert.match(rows.find((r) => r.client === 'Northline Logistics').summary, /6 pm instead of 8 pm/);
 });
 test('Parking edits preserve risk and the same action identity', () => {
   const updated = [...circular, ['p', 'Parking moves to the east lot.']];
@@ -78,7 +80,9 @@ test('All blockers must clear and unsupported conditions require review', () => 
     tag,
     t.replace('Saturday at 9 am.', 'Saturday at 9 am and we need at least 5,000 usable sq ft.'),
   ]);
-  assert.equal(groups(results(n))['Cedar Bakery'], 'Unchanged');
+  const stillBlocked = results(n).find((r) => r.client === 'Cedar Bakery');
+  assert.equal(stillBlocked.group, 'Unchanged');
+  assert.match(stillBlocked.summary, /5,000 sq ft minimum/);
   for (const extra of [
     ' and we need a crane.',
     ' and we need 100 sqm.',

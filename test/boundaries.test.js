@@ -110,3 +110,22 @@ test('An invalid date cannot support an action', () => {
   ]);
   assert.equal(evaluate({ notes, circular, now })[0].group, 'Needs review');
 });
+
+test('A timed closure or unavailable dock cannot clear a rejection', () => {
+  for (const terms of [
+    'Monday dock is closed from noon to 5 pm.',
+    'Monday dock is unavailable between noon and 5 pm.',
+    'Monday dock is closed until 5 pm.',
+    'No Monday dock access from noon to 5 pm.',
+  ]) {
+    const row = compare('Our truck arrives Monday at 3 pm.', 'Monday dock closed.', terms, 'Passed');
+    assert.equal(row.group, 'Needs review', terms);
+  }
+});
+
+test('An ordinary between-and opening retains the published quote', () => {
+  const quote = 'Monday dock is open between noon and 5 pm.';
+  const row = compare('Our truck arrives Monday at 3 pm.', 'Monday dock closed.', quote, 'Passed');
+  assert.equal(row.group, 'Call back');
+  assert.equal(row.evidence[0].after.quote, quote);
+});

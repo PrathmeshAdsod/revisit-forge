@@ -9,6 +9,10 @@ const zonePattern = /\b(?:UTC|[A-Z][A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?)\b/g;
 const dayPattern =
   /\b(weekdays?|saturdays?|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?)\b/gi;
 const clockPattern = /\b(noon|midnight|(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*(?:am|pm))\b/gi;
+const betweenClocks = new RegExp(
+  '\\bbetween\\s+' + clockPattern.source + '\\s+and\\s+' + clockPattern.source,
+  'gi',
+);
 const areaPattern =
   /\b(\d{1,3}(?:,\d{3})+|\d+)\s*(?:usable\s+)?(?:sq\.?\s*ft\.?|square\s+feet|ft²)(?!\w)/gi;
 const unsure =
@@ -60,6 +64,8 @@ function localDate(now, zone) {
 }
 function pieces(text) {
   return text
+    // Normalize only for parsing. The published paragraph remains the evidence quote.
+    .replace(betweenClocks, 'from $1 to $2')
     .split(/(?<=[.!?])\s+(?=[A-Z])|[\n;]+|\s+(?:and|but|plus)\s+|,\s+(?=[A-Za-z])/i)
     .map((x) => x.trim())
     .filter(Boolean);
@@ -167,8 +173,12 @@ function landlord(page) {
             value = area[0];
           const clocks = clocksOf(clause);
           if (key !== 'area' && days.length === 1) {
-            if (!clocks.length && /\bclosed\b/i.test(clause)) value = { closed: true };
-            else if (
+            const closure =
+              /\b(?:closed|unavailable|inaccessible|no|shut(?:down)?|closure|blocked)\b/i.test(clause);
+            if (closure) {
+              // A timed closure does not establish the hours that the dock is open.
+              if (!clocks.length && /\bclosed\b/i.test(clause)) value = { closed: true };
+            } else if (
               clocks.length === 2 &&
               clocks[0] < clocks[1] &&
               /\b(?:to|until|through|between)\b|[–-]/i.test(clause)
@@ -229,21 +239,38 @@ function clock(minutes) {
     (h < 12 ? ' am' : ' pm')
   );
 }
-function explain(req, fact, pass) {
-  if (req.key === 'area')
+function explain(req, fact, pass, previous) {
+  if (req.key === 'area') {
+    const prefix = previous
+      ? 'Usable area changed from ' + previous.value.toLocaleString('en-US') + ' to '
+      : 'The unit offers ';
     return (
-      'The unit offers ' +
+      prefix +
       fact.value.toLocaleString('en-US') +
       ' usable sq ft against a ' +
       req.value.toLocaleString('en-US') +
       ' sq ft minimum.'
     );
+  }
   const day = req.key.charAt(0).toUpperCase() + req.key.slice(1);
-  const state = fact.value.closed
+  let state = fact.value.closed
     ? 'is closed'
     : fact.value.start === undefined
       ? 'closes at ' + clock(fact.value.end)
       : 'runs from ' + clock(fact.value.start) + ' to ' + clock(fact.value.end);
+  if (previous) {
+    const prior = previous.value;
+    if (prior.closed && !fact.value.closed && fact.value.start !== undefined) {
+      state =
+        'changed from closed to open ' + clock(fact.value.start) + ' to ' + clock(fact.value.end);
+    } else if (!prior.closed && fact.value.closed) {
+      state = 'is now closed';
+    } else if (prior.end !== fact.value.end && prior.start === fact.value.start) {
+      state = 'now closes at ' + clock(fact.value.end) + ' instead of ' + clock(prior.end);
+    } else {
+      state = 'now ' + state;
+    }
+  }
   return (
     day +
     ' dock access ' +
@@ -331,11 +358,15 @@ export function evaluate({ notes, circular, baseline = circular, now = new Date(
           'The original terms and recorded decision disagree. Check the tour date and reason.',
       };
     row.group = passed && nowFit ? 'Call back' : !passed && !nowFit ? 'At risk' : 'Unchanged';
-    const decisive =
-      results.find((r) => r.was !== r.is && (passed ? r.is : !r.is)) ??
-      results.find((r) => !r.is) ??
-      results[0];
-    row.summary = explain(decisive.req, decisive.after, decisive.is);
+    const decisive = row.group === 'Call back'
+      ? results.find((r) => !r.was)
+      : results.find((r) => !r.is) ?? results[0];
+    row.summary = explain(
+      decisive.req,
+      decisive.after,
+      decisive.is,
+      row.group === 'Unchanged' ? undefined : decisive.before,
+    );
     row.actionKey = fingerprint([
       key,
       d.status,
