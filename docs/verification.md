@@ -1,5 +1,14 @@
 # Release verification
 
+## Pre-recording checks · November 30, 2026
+
+- A separate checkout of application commit `3068610` installed from the committed lockfile with `npm ci`. All 40 tests passed, the UI built, and `npm audit` reported zero known vulnerabilities. The SDK dependency overrides replace the affected ProseMirror view and file-pattern packages. The manifest package validator passed a matching and a nonmatching file-pattern check.
+- On development 2.5.0, the broker's Tuesday 3 pm delivery moved to **Needs review** when the native landlord circular at v5 made receiving conditional on approval. A separate parking-by-appointment sentence at v6 restored **Call back** and preserved the existing **RBL-2 · To Do**. Restoring the original source paragraphs produced v7 and the same follow-up. The production sample was not used for these edits.
+- On development 2.6.0, publishing “Requires prior approval” as a separate paragraph at v8 also withheld the callback. After the original text was restored, v9 returned Willow to **Call back** with RBL-2.
+- Forge lint found no issues and production 2.7.0 deployed. Both installations showed **Up-to-date**, with Jira and Confluence connected. On the independent site, RTR-3 displayed Cedar under **Call back**, Northline under **At risk** (tour v4, circular v5) and Elm under **Unchanged**. Northline's first follow-up was available for approval. The original-data property RTR-1 reopened RTR-2 from tour v2 and circular v2.
+- The installation, walkthrough and verification links in the revised README resolve. Its maintainer instructions use the tested Node and Forge CLI versions. The repository stayed private.
+- The November Forge usage dashboard showed 66.617 of 200,000 GB-seconds used, USD 0 in extra charges and USD 0 forecast. Reporting can lag by an hour.
+
 ## Competition audit release · November 30, 2026
 
 | Check | Observed result |
