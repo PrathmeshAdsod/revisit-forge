@@ -125,6 +125,8 @@ test('A landlord approval condition withholds a callback across sentences and pa
   const circular = doc('2', ['#Landlord notice · UTC', '#Effective 2026-11-01', 'Saturday dock closed.',
     '#Effective 2026-11-10', opening + '.', 'Landlord approval required.']);
   assert.equal(evaluate({ notes, circular, now })[0].group, 'Needs review');
+  circular.blocks.at(-1).text = 'Requires prior approval.';
+  assert.equal(evaluate({ notes, circular, now })[0].group, 'Needs review');
   circular.blocks.push({ kind: 'heading', text: 'Effective 2026-11-12' },
     { kind: 'paragraph', text: opening + '.' });
   assert.equal(evaluate({ notes, circular, now })[0].group, 'Call back');

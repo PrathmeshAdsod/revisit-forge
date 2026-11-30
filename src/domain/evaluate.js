@@ -17,7 +17,7 @@ const areaPattern =
   /\b(\d{1,3}(?:,\d{3})+|\d+)\s*(?:usable\s+)?(?:sq\.?\s*ft\.?|square\s+feet|ft²)(?!\w)/gi;
 const unsure =
   /\b(?:might|maybe|possibly|pending|tbd|unless|except|occasionally|sometimes|subject to|approximately|roughly|tentative|alternatively|or|not|cannot|can't|never|no longer|by appointment|at most|maximum|less than|greater than|more than|up to|gross|rentable|overnight|holidays?)\b/i;
-const conditionalAccess = /\b(?:if|provided|providing|approval|approv(?:es?|ed)|permission|consent|authori[sz]ation|reservation|booking|appointment|advance notice)\b/i;
+const conditionalAccess = /\b(?:if|provided|providing|approvals?|approv(?:es?|ed)|permission|consent|authori[sz]ation|reservations?|bookings?|appointments?|advance notice)\b/i;
 const unscopedCondition = /^(?:(?:prior|advance|written|landlord|owner|manager|management)\s+)*(?:approval|permission|consent|authori[sz]ation|reservations?|booking|appointments?)\b|^(?:(?:advance|prior|written) notice (?:is )?required|by appointment|subject to|only if|provided that|unless|except|this (?:requires|depends)|these (?:hours|terms|windows) require)\b/i;
 const dockSubject = /\b(?:dock|loading|receiving|deliveries|delivery)\b/i;
 const areaSubject = /\b(?:area|floor|usable|size|square feet|sq\.?\s*ft|sqm)\b/i;
@@ -169,8 +169,11 @@ function landlord(page) {
       (part) => !parkingSubject.test(part) || linkedAccess.test(part),
     );
     for (const statement of statements) {
+      const qualifier = statement.trim();
+      const requiresPermission = /^(?:(?:it|this|they|you)\s+)?(?:requires?|needs?|must)\b/i.test(qualifier) &&
+        conditionalAccess.test(qualifier);
       if (
-        unscopedCondition.test(statement.trim()) &&
+        (unscopedCondition.test(qualifier) || requiresPermission) &&
         !dockSubject.test(statement) && !areaSubject.test(statement) && !/\bparking\b/i.test(statement)
       ) {
         restrictedDates.add(effective);
