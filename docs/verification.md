@@ -35,6 +35,23 @@ Distribute the installation URL to the judges through their testing instructions
 
 Local DOM interaction checks verified keyboard focus on the source-selection and sample screens, separate validation for tour pages and circulars, evidence-ready announcements, and interruption of sample setup when the tab is hidden. The installed Jira iframe and assistive technology checks still need a live installation.
 
+### Monthly capacity for judging
+
+The dedicated Developer Space showed **USD 0 extra usage charges and USD 0 forecast** for November, before any app was assigned. Its cost dashboard says reporting can lag by one hour. The owner approved the Forge overage terms with an operating budget of ₹0. The dashboard was observed before app deployment.
+
+These planning scenarios reserve half of every monthly allowance for development, setup, retries and variation. Each walkthrough assumes the five calls above, five seconds per call at 256 MB, an average of 2 KB per storage read or write, and 1 KB of logs per call. Each unrelated page edit assumes a single one-second invocation, a 1 KB empty lookup and 1 KB of logs. One organization can have several users. Monthly activity determines capacity. Decimal KB and GB are used below.
+
+| Use in one month | Estimated KVS reads | Estimated compute | Result within the reserved half |
+| --- | ---: | ---: | --- |
+| Ten judges, one walkthrough each, no other edits | 0.38 MB total | 62.5 GB-seconds total | Well below 50 MB of reads and 100,000 GB-seconds |
+| An organization with 10 walkthroughs and no unrelated edits | 0.38 MB per organization | 62.5 GB-seconds per organization | About 131 such organizations |
+| An organization with 10 walkthroughs and 50 unrelated page edits per day for 30 days | 1.88 MB per organization | 437.5 GB-seconds per organization | About 26 such organizations |
+| An organization with 50 walkthroughs and 200 unrelated page edits per day for 30 days | 7.9 MB per organization | 1,812.5 GB-seconds per organization | About 6 such organizations |
+
+In these examples storage reads reach the planning threshold first. A walkthrough also budgets 6 KB of writes and 5 KB of logs. Actual Forge billing uses measured bytes, duration and usage from every installation and environment. Large page-edit volumes can exceed the allowance even with few brokers. Replace the estimates with real console measurements before wider distribution. [Forge pricing](https://developer.atlassian.com/platform/forge/forge-platform-pricing/)
+
+The app owner can pause interactive and background work across all installations in a Forge environment. Set `forge variables set -e production REVISIT_PAUSED 1` and redeploy that environment. The paused entry points return before Jira, Confluence or KVS reads and writes. Platform invocations can still consume compute. To resume, unset the variable and redeploy. The pause is an operator control and cannot enforce a currency ceiling. During judging, check usage after the first live run and before expanding distribution. If actual consumption approaches the 50% planning reserve, use the pause and close new sharing while investigating. [Forge environment variables](https://developer.atlassian.com/platform/forge/cli-reference/variables-set/)
+
 ## Installed acceptance
 
 Run this matrix with actual identities after registration. Capture the issue key, each source link and revision, and the resulting subtask for each run. Keep redacted review notes outside the private source tree if they contain account information.

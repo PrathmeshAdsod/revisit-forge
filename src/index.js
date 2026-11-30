@@ -17,6 +17,8 @@ import { sampleStep } from './sample.js';
 function asViewer(fn) {
   return async ({ context, payload }) => {
     if (!context.accountId) return { error: 'Sign in to view this property.' };
+    if (process.env.REVISIT_PAUSED === '1')
+      return { error: 'Revisit is paused while the app owner reviews usage. Try again later.' };
     try {
       const issueId = id(context.extension?.issue?.id);
       return { data: await fn(platform(), store, issueId, payload ?? {}) };
@@ -40,6 +42,7 @@ export const handler = makeResolver({
   sample: asViewer(sampleStep),
 });
 export async function sourceEvent(event) {
+  if (process.env.REVISIT_PAUSED === '1') return;
   // Re-evaluate exact opted-in records only. Background access can persist revision receipts only.
   await processEvent(platform(true), store, event);
 }
